@@ -42,6 +42,13 @@ from engine.models import (
     SiteProfile,
 )
 from engine.validator import extract_graph_topology, validate_schema, validate_site_report
+from engine.vocab import (
+    HOTEL_HIERARCHY,
+    HOTEL_PROPERTY_SPEC,
+    HOTEL_TRAINING_EXAMPLES,
+    SCHEMA_ORG_RELEASE_DATE,
+    SCHEMA_ORG_VERSION,
+)
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
@@ -167,9 +174,23 @@ async def health() -> Dict[str, Any]:
     return {
         "status": "ok",
         "version": "2.0.0",
+        "schema_org_version": SCHEMA_ORG_VERSION,
         "gdocs_available": gdocs["available"],
         "gdocs_authenticated": gdocs["authenticated"],
         "gdocs_status": gdocs["status_text"],
+    }
+
+
+@app.get("/api/vocab/hotel")
+async def api_vocab_hotel() -> Dict[str, Any]:
+    """Return the trained Schema.org V30.1 Hotel property spec and few-shot training examples."""
+    return {
+        "schema_org_version": SCHEMA_ORG_VERSION,
+        "release_date": SCHEMA_ORG_RELEASE_DATE,
+        "hierarchy": [list(path) for path in HOTEL_HIERARCHY],
+        "property_count": len(HOTEL_PROPERTY_SPEC),
+        "properties": HOTEL_PROPERTY_SPEC,
+        "training_examples": HOTEL_TRAINING_EXAMPLES,
     }
 
 

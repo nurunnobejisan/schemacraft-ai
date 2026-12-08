@@ -14,6 +14,7 @@ import httpx
 from pydantic import BaseModel, Field
 
 from .models import FAQItem, PageData
+from .vocab import get_hotel_system_prompt
 
 
 class EnrichmentResult(BaseModel):
@@ -149,7 +150,13 @@ class OpenAICompatibleProvider(BaseEnrichmentProvider):
             "temperature": 0.1,
             "response_format": {"type": "json_object"},
             "messages": [
-                {"role": "system", "content": "You output strict JSON grounded only in provided page text."},
+                {
+                    "role": "system",
+                    "content": (
+                        "You output strict JSON grounded only in provided page text. "
+                        + get_hotel_system_prompt()
+                    ),
+                },
                 {"role": "user", "content": prompt},
             ],
         }

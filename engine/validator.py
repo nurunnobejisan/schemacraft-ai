@@ -6,6 +6,7 @@ import json
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from .models import PageData, PageSchemaResult, ValidationCheck
+from .vocab import HOTEL_ALLOWED_PROPERTIES, SCHEMA_ORG_VERSION
 
 REQUIRED_FIELDS_BY_TYPE: Dict[str, Tuple[str, ...]] = {
     "Organization": ("name", "url"),
@@ -220,8 +221,9 @@ def validate_schema(
             message="; ".join(msg_parts),
         ))
 
-    # 4. Required fields per Schema.org @type
+    # 4. Required fields & V30.1 Hotel vocabulary conformance
     missing_req: List[str] = []
+    unknown_hotel_props: List[str] = []
     for n in graph:
         if not isinstance(n, dict):
             continue
@@ -230,6 +232,26 @@ def validate_schema(
             val = n.get(req_key)
             if val is None or val == "" or val == []:
                 missing_req.append(f"{pt}.{req_key}")
+        if pt == "Hotel":
+            for prop_key in n.keys():
+                if prop_key not in HOTEL_ALLOWED_PROPERTIES:
+                    unknown_hotel_props.append(prop_key)
+
+    if unknown_hotel_props:
+        checks.append(ValidationCheck(
+            name=f"Schema.org {SCHEMA_ORG_VERSION} Hotel Vocabulary",
+            passed=False,
+            severity="warn",
+            message=f"Unknown Hotel properties (not in {SCHEMA_ORG_VERSION}): {', '.join(unknown_hotel_props[:5])}",
+        ))
+    elif any(_primary_type(n) == "Hotel" for n in graph if isinstance(n, dict)):
+        checks.append(ValidationCheck(
+            name=f"Schema.org {SCHEMA_ORG_VERSION} Hotel Vocabulary",
+            passed=True,
+            severity="pass",
+            message=f"All Hotel properties conform to Schema.org {SCHEMA_ORG_VERSION} LodgingBusiness/LocalBusiness/Organization/Place spec.",
+        ))
+
     if not missing_req:
         checks.append(ValidationCheck(
             name="Required Fields Per Type",

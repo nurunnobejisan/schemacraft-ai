@@ -116,11 +116,16 @@ US_ADDRESS_RE = re.compile(
     r"[,\s]+([A-Za-z.\s'-]{2,35})[,\s]+([A-Z]{2})\s+(\d{5}(?:-\d{4})?)",
     re.I,
 )
-PHONE_RE = re.compile(r"(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}")
+PHONE_RE = re.compile(r"(?:\+\d{1,3}[-.\s]?)?(?:\(?\d{2,4}\)?[-.\s])\d{3,4}[-.\s]\d{1,4}(?:-\d{1,4})?")
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 SQFT_RE = re.compile(r"(\d[\d,]*)\s*(?:sq\.?\s*ft\.?|square\s+feet)", re.I)
 CAP_RE = re.compile(r"(?:up\s+to|capacity\s*(?:of|:)?|seats?)\s*(\d{1,4})\s*(?:guests?|people)?", re.I)
 ROOMS_COUNT_RE = re.compile(r"(\d{2,4})\s+(?:luxurious\s+|boutique\s+|guest\s*)?(?:rooms|guestrooms|rooms\s+and\s+suites)", re.I)
+STAR_RATING_RE = re.compile(r"(?:star\s*rating[:\s]*(\*{1,5}|\d(?:\.\d)?)|(\d(?:\.\d)?)[-\s]+star\s+(?:hotel|resort|lodging))", re.I)
+CIN_RE = re.compile(r"(?:registration\s+number\s*\(?CIN\)?|CIN)\s*[:#]\s*([A-Za-z0-9\-_]{4,40})", re.I)
+ROOM_RATES_RE = re.compile(r"(?:room\s+rates?|price\s+range)[:\s]+([$€£৳]\s*\d[\d,]*(?:\s*[-–]\s*[$€£৳]\s*\d[\d,]*)?)", re.I)
+CHECKIN_RE = re.compile(r"check[-\s]?in(?:\s+time)?[:\s]+(\d{1,2}(?::\d{2})?\s*(?:AM|PM)?)", re.I)
+CHECKOUT_RE = re.compile(r"check[-\s]?out(?:\s+time)?[:\s]+(\d{1,2}(?::\d{2})?\s*(?:AM|PM)?)", re.I)
 PRICE_RE = re.compile(
     r"(?:(\$|€|£|৳)\s*(\d{1,3}(?:,\d{3})*(?:\.\d{2})?|\d+(?:\.\d{2})?)"
     r"|\b(USD|EUR|GBP|BDT|CAD|AUD)\s*(\d{1,3}(?:,\d{3})*(?:\.\d{2})?|\d+(?:\.\d{2})?))",
@@ -1167,12 +1172,43 @@ def build_site_profile(base_url: str, pages: List[PageData], raw_home_html: str 
                 profile.telephone = pm.group(0)
 
     combined_text = " ".join(
-        [p.meta_description + " " + " ".join(p.paragraphs) + " " + " ".join(p.list_items) for p in pages]
+        [p.meta_description + " " + " ".join(p.paragraphs) + " " + " ".join(p.list_items) + " " + p.visible_text for p in pages]
     )
     if not profile.number_of_rooms:
         rm = ROOMS_COUNT_RE.search(combined_text)
         if rm:
             profile.number_of_rooms = int(rm.group(1))
+    if profile.star_rating is None:
+        sm = STAR_RATING_RE.search(combined_text)
+        if sm:
+            raw_star = sm.group(1) or sm.group(2)
+            if raw_star:
+                profile.star_rating = float(len(raw_star)) if "*" in raw_star else float(raw_star)
+    if not profile.registration_cin:
+        cm = CIN_RE.search(combined_text)
+        if cm:
+            profile.registration_cin = cm.group(1).strip()
+    rate_m = ROOM_RATES_RE.search(combined_text)
+    if rate_m:
+        profile.price_range = _clean_text(rate_m.group(1))
+    if not profile.checkin_time:
+        cim = CHECKIN_RE.search(combined_text)
+        if cim:
+            profile.checkin_time = _clean_text(cim.group(1))
+    if not profile.checkout_time:
+        com = CHECKOUT_RE.search(combined_text)
+        if com:
+            profile.checkout_time = _clean_text(com.group(1))
+    if profile.smoking_allowed is None and ("smoke-free" in combined_text.lower() or "non-smoking" in combined_text.lower()):
+        profile.smoking_allowed = False
+    for p in pages:
+        for h in p.hours:
+            if h not in profile.opening_hours:
+                profile.opening_hours.append(h)
+    if not profile.available_languages and raw_home_html:
+        lang_m = re.search(r'<html[^>]+lang=["\']([a-zA-Z\-]{2,10})["\']', raw_home_html, re.I)
+        if lang_m:
+            profile.available_languages = [lang_m.group(1)]
     if "michelin key" in combined_text.lower() and "One MICHELIN Key" not in profile.awards:
         profile.awards.append("One MICHELIN Key")
     if "cashless" in combined_text.lower() and not profile.payment_accepted:

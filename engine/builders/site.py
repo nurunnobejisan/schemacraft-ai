@@ -101,6 +101,10 @@ def build_site_entities(profile: SiteProfile) -> Tuple[List[Dict[str, Any]], Lis
     if biz_type == "Hotel":
         if profile.price_range:
             biz_node["priceRange"] = profile.price_range
+        if profile.currencies_accepted:
+            biz_node["currenciesAccepted"] = profile.currencies_accepted
+        if profile.payment_accepted:
+            biz_node["paymentAccepted"] = profile.payment_accepted
         if profile.checkin_time:
             biz_node["checkinTime"] = profile.checkin_time
         if profile.checkout_time:
@@ -109,6 +113,20 @@ def build_site_entities(profile: SiteProfile) -> Tuple[List[Dict[str, Any]], Lis
             biz_node["numberOfRooms"] = profile.number_of_rooms
         if profile.pets_allowed:
             biz_node["petsAllowed"] = profile.pets_allowed
+        if profile.star_rating is not None:
+            biz_node["starRating"] = {"@type": "Rating", "ratingValue": profile.star_rating, "bestRating": 5}
+        if profile.available_languages:
+            biz_node["availableLanguage"] = profile.available_languages
+        if profile.smoking_allowed is not None:
+            biz_node["smokingAllowed"] = profile.smoking_allowed
+        if profile.opening_hours:
+            biz_node["openingHours"] = profile.opening_hours
+        if profile.registration_cin:
+            biz_node["identifier"] = {"@type": "PropertyValue", "propertyID": "CIN", "value": profile.registration_cin}
+        if profile.slogan:
+            biz_node["slogan"] = profile.slogan
+        if profile.legal_name:
+            biz_node["legalName"] = profile.legal_name
         if profile.awards:
             biz_node["award"] = profile.awards if len(profile.awards) > 1 else profile.awards[0]
         if profile.amenities:

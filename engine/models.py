@@ -124,6 +124,14 @@ class SiteProfile(BaseModel):
     number_of_rooms: Optional[int] = None
     pets_allowed: str = ""
     payment_accepted: str = ""
+    currencies_accepted: str = ""
+    star_rating: Optional[float] = None
+    available_languages: List[str] = Field(default_factory=list)
+    smoking_allowed: Optional[bool] = None
+    registration_cin: str = ""
+    opening_hours: List[str] = Field(default_factory=list)
+    slogan: str = ""
+    legal_name: str = ""
     awards: List[str] = Field(default_factory=list)
     address: AddressInfo = Field(default_factory=AddressInfo)
     geo: Optional[Dict[str, float]] = None
