@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -116,7 +116,8 @@
                   <circle cx="70" cy="70" r="62" class="ring-arc-lime" />
                   <circle cx="70" cy="70" r="50" class="ring-arc-cyan" />
                 </svg>
-                <img src="/static/assets/radar-sweep.gif" alt="Live Radar Sweep" class="gif-radar" />
+                <img src="/static/assets/radar-sweep.gif" alt="Live Radar Sweep" class="gif-radar gif-dark" />
+                <img src="/static/assets/radar-sweep-light.gif" alt="Live Radar Sweep" class="gif-radar gif-light" />
               </div>
               <div class="hud-meta">
                 <span class="mono hud-title">CRAWL RADAR</span>
@@ -125,28 +126,29 @@
             </div>
 
             <div class="hud-gif-card">
-              <img src="/static/assets/laser-crawl.gif" alt="DOM Laser Scanner" class="gif-banner" />
+              <img src="/static/assets/laser-crawl.gif" alt="DOM Laser Scanner" class="gif-banner gif-dark" />
+              <img src="/static/assets/laser-crawl-light.gif" alt="DOM Laser Scanner" class="gif-banner gif-light" />
               <div class="hud-caption mono">DOM EXTRACTOR • JSON-LD + NAP</div>
             </div>
           </div>
 
           <!-- Right Animated ER Mini-Grid with Traveling SVG Data Packets -->
           <div class="preview-grid-wrap">
-            <svg class="hero-svg-wires" viewBox="0 0 400 280" preserveAspectRatio="none" aria-hidden="true">
+            <svg class="hero-svg-wires" viewBox="0 0 400 240" preserveAspectRatio="none" aria-hidden="true">
               <defs>
                 <linearGradient id="wireGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stop-color="#a8db22" />
+                  <stop offset="0%" stop-color="#8ec612" />
                   <stop offset="50%" stop-color="#10b981" />
-                  <stop offset="100%" stop-color="#38bdf8" />
+                  <stop offset="100%" stop-color="#0ea5e9" />
                 </linearGradient>
               </defs>
-              <path id="w1" d="M 95 75 C 190 75, 200 75, 295 75" class="wire-glow" />
-              <path id="w2" d="M 305 110 C 305 145, 95 145, 95 185" class="wire-glow" />
-              <path id="w3" d="M 95 210 C 190 210, 200 210, 295 210" class="wire-glow" />
-              <circle r="4" fill="#a8db22">
+              <path id="w1" d="M 105 56 C 190 56, 210 56, 295 56" class="wire-glow" />
+              <path id="w2" d="M 300 92 C 300 120, 100 120, 100 152" class="wire-glow" />
+              <path id="w3" d="M 105 182 C 190 182, 210 182, 295 182" class="wire-glow" />
+              <circle r="4" fill="#65a30d">
                 <animateMotion dur="2.1s" repeatCount="indefinite"><mpath href="#w1" /></animateMotion>
               </circle>
-              <circle r="4" fill="#38bdf8">
+              <circle r="4" fill="#0ea5e9">
                 <animateMotion dur="2.6s" repeatCount="indefinite"><mpath href="#w2" /></animateMotion>
               </circle>
               <circle r="4" fill="#10b981">
@@ -198,7 +200,8 @@
       <div class="telemetry-grid-cards">
         <article class="tele-card holo-card">
           <div class="tele-media">
-            <img src="/static/assets/neural-graph.gif" alt="Animated Schema.org Neural Graph" />
+            <img src="/static/assets/neural-graph.gif" alt="Animated Schema.org Neural Graph" class="gif-dark" />
+            <img src="/static/assets/neural-graph-light.gif" alt="Animated Schema.org Neural Graph" class="gif-light" />
             <span class="tele-pill mono">GRAPH TOPOLOGY</span>
           </div>
           <div class="tele-body">
@@ -209,7 +212,8 @@
 
         <article class="tele-card holo-card">
           <div class="tele-media">
-            <img src="/static/assets/laser-crawl.gif" alt="Animated DOM Laser Scan" />
+            <img src="/static/assets/laser-crawl.gif" alt="Animated DOM Laser Scan" class="gif-dark" />
+            <img src="/static/assets/laser-crawl-light.gif" alt="Animated DOM Laser Scan" class="gif-light" />
             <span class="tele-pill mono">PHASE 1 CRAWLER</span>
           </div>
           <div class="tele-body">
@@ -220,7 +224,8 @@
 
         <article class="tele-card holo-card">
           <div class="tele-media tele-media-center">
-            <img src="/static/assets/radar-sweep.gif" alt="Animated Concentric Radar" class="radar-thumb" />
+            <img src="/static/assets/radar-sweep.gif" alt="Animated Concentric Radar" class="radar-thumb gif-dark" />
+            <img src="/static/assets/radar-sweep-light.gif" alt="Animated Concentric Radar" class="radar-thumb gif-light" />
             <span class="tele-pill mono">VALIDATION RADAR</span>
           </div>
           <div class="tele-body">
@@ -231,7 +236,8 @@
 
         <article class="tele-card holo-card">
           <div class="tele-media">
-            <img src="/static/assets/packet-telemetry.gif" alt="Animated Packet Telemetry Stream" />
+            <img src="/static/assets/packet-telemetry.gif" alt="Animated Packet Telemetry Stream" class="gif-dark" />
+            <img src="/static/assets/packet-telemetry-light.gif" alt="Animated Packet Telemetry Stream" class="gif-light" />
             <span class="tele-pill mono">PIPELINE THROUGHPUT</span>
           </div>
           <div class="tele-body">

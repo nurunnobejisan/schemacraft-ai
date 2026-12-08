@@ -55,6 +55,7 @@ html, body {
   font-size: var(--text-sm);
   font-weight: 500;
   letter-spacing: var(--tracking-tight);
+  text-decoration: none;
   cursor: pointer;
   white-space: nowrap;
   transition: background var(--dur-fast) var(--ease-out),
@@ -235,7 +236,7 @@ html, body {
 .sc-badge-accent {
   border-color: var(--accent);
   background: var(--bg-active);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .sc-badge-solid {
   background: var(--stone-800);

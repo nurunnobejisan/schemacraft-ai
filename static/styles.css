@@ -745,6 +745,9 @@
   .prompt-right { width: 100%; }
 }
 
+[data-theme="light"] .gif-dark { display: none !important; }
+[data-theme="dark"] .gif-light { display: none !important; }
+
 /* ---------- SEO-STUDIO INSPIRED COMPLEX ANIMATIONS & CYBER-LIME IDE GLOW ---------- */
 .ide-shell {
   position: relative;
@@ -763,14 +766,21 @@
 }
 
 .er-edge-path {
-  stroke: rgba(56, 189, 248, 0.42);
+  stroke: rgba(2, 132, 199, 0.5);
   stroke-width: 1.75;
   stroke-dasharray: 7 4;
   animation: studioEdgeFlow 2.2s linear infinite;
 }
+[data-theme="dark"] .er-edge-path {
+  stroke: rgba(56, 189, 248, 0.42);
+}
 .er-edge-path.selected {
-  stroke: #a8db22;
+  stroke: #059669;
   stroke-width: 2.5;
+  filter: drop-shadow(0 0 6px rgba(16, 185, 129, 0.45));
+}
+[data-theme="dark"] .er-edge-path.selected {
+  stroke: #a8db22;
   filter: drop-shadow(0 0 6px rgba(168, 219, 34, 0.7));
 }
 
@@ -847,7 +857,7 @@
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.06em;
-  color: var(--brand);
+  color: var(--brand-text);
 }
 .studio-eq {
   display: inline-flex;

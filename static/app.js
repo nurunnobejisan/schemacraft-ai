@@ -15,7 +15,7 @@ const state = {
   activeProject: "ecommerce", // ecommerce | web
   version: "v1.1",
   dialect: "postgresql",
-  theme: localStorage.getItem("sc_theme") || "dark",
+  theme: localStorage.getItem("sc_theme") || "light",
   schema: JSON.parse(JSON.stringify(SEEDED_ECOMMERCE_V1_1)),
   baselineSchema: JSON.parse(JSON.stringify(SEEDED_ECOMMERCE_V1)),
   webAnalysis: null,

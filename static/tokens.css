@@ -91,8 +91,13 @@
   --accent-fg: #ffffff;
   --accent-ring: rgba(14, 165, 233, 0.32);
 
-  --brand: #8ec612;
-  --brand-soft: rgba(142, 198, 18, 0.15);
+  --brand: #4d7c0f;
+  --brand-text: #3f6212;
+  --brand-soft: rgba(101, 163, 13, 0.12);
+  --accent-text: #0369a1;
+  --tele-bg: #f8fafc;
+  --tele-pill-bg: rgba(255, 255, 255, 0.92);
+  --tele-pill-text: #0f172a;
 
   --dot-grid: rgba(100, 116, 139, 0.24);
   --shadow-sm: 0 2px 8px rgba(14, 20, 34, 0.05);
@@ -130,7 +135,12 @@
   --accent-ring: rgba(56, 189, 248, 0.36);
 
   --brand: #a8db22;
+  --brand-text: #a8db22;
   --brand-soft: rgba(168, 219, 34, 0.16);
+  --accent-text: #38bdf8;
+  --tele-bg: #090c14;
+  --tele-pill-bg: rgba(9, 12, 20, 0.88);
+  --tele-pill-text: #a8db22;
 
   --dot-grid: rgba(118, 131, 153, 0.22);
   --shadow-sm: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 4px 12px rgba(0, 0, 0, 0.38);

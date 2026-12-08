@@ -1,4 +1,4 @@
-const savedTheme = localStorage.getItem("sc_theme") || "dark";
+const savedTheme = localStorage.getItem("sc_theme") || "light";
 document.documentElement.setAttribute("data-theme", savedTheme);
 
 if (window.lucide && typeof window.lucide.createIcons === "function") {

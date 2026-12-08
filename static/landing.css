@@ -3,6 +3,9 @@
    Inspired by SEO-Studio (Midnight Obsidian + Electric Lime + Cyber Cyan)
    ========================================================================== */
 
+[data-theme="light"] .gif-dark { display: none !important; }
+[data-theme="dark"] .gif-light { display: none !important; }
+
 .land-atmosphere {
   position: relative;
   min-height: 100vh;
@@ -149,10 +152,11 @@
   gap: 8px;
   padding: 5px 12px;
   border-radius: 999px;
-  background: rgba(16, 185, 129, 0.1);
-  border: 1px solid rgba(168, 219, 34, 0.35);
-  color: var(--brand);
+  background: var(--brand-soft);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  color: var(--brand-text);
   font-size: 11px;
+  font-weight: 600;
   margin-bottom: var(--sp-3);
 }
 
@@ -174,12 +178,19 @@
 }
 
 .gradient-kinetic-text {
-  background: linear-gradient(120deg, #a8db22 0%, #10b981 30%, #38bdf8 60%, #a8db22 100%);
+  background: linear-gradient(120deg, #4d7c0f 0%, #059669 32%, #0284c7 65%, #4d7c0f 100%);
   background-size: 220% auto;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
   animation: textShimmer 5s linear infinite;
+}
+[data-theme="dark"] .gradient-kinetic-text {
+  background: linear-gradient(120deg, #a8db22 0%, #10b981 30%, #38bdf8 60%, #a8db22 100%);
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 .hero-lead {
@@ -230,7 +241,7 @@
 .kpi-val {
   font-size: 16px;
   font-weight: 700;
-  color: var(--brand);
+  color: var(--brand-text);
 }
 .kpi-lbl {
   font-size: 11px;
@@ -258,8 +269,8 @@
   opacity: 0.78;
 }
 .holo-card:hover {
-  border-color: rgba(56, 189, 248, 0.5);
-  box-shadow: 0 18px 44px -12px rgba(0, 0, 0, 0.65), 0 0 28px -8px rgba(168, 219, 34, 0.25);
+  border-color: rgba(14, 165, 233, 0.45);
+  box-shadow: var(--shadow-md), 0 0 24px -8px rgba(14, 165, 233, 0.22);
 }
 
 /* Hero Preview Deck */
@@ -413,9 +424,9 @@
 }
 
 .hud-meta { text-align: center; }
-.hud-title { display: block; font-size: 11px; font-weight: 700; color: var(--brand); }
+.hud-title { display: block; font-size: 11px; font-weight: 700; color: var(--brand-text); }
 .hud-sub { font-size: 10px; color: var(--text-muted); }
-.hud-caption { font-size: 10px; color: var(--accent); text-align: center; }
+.hud-caption { font-size: 10px; color: var(--accent-text); text-align: center; font-weight: 600; }
 
 .preview-grid-wrap {
   position: relative;
@@ -529,7 +540,7 @@
 .tele-media {
   position: relative;
   height: 150px;
-  background: #090c14;
+  background: var(--tele-bg);
   border-bottom: 1px solid var(--border-hairline);
   overflow: hidden;
   display: grid;
@@ -550,12 +561,14 @@
   position: absolute;
   top: 8px;
   left: 8px;
-  padding: 2px 7px;
+  padding: 2px 8px;
   border-radius: 999px;
-  background: rgba(9, 12, 20, 0.85);
-  border: 1px solid rgba(56, 189, 248, 0.4);
-  color: #a8db22;
+  background: var(--tele-pill-bg);
+  border: 1px solid rgba(14, 165, 233, 0.35);
+  color: var(--tele-pill-text);
   font-size: 10px;
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
 }
 .tele-body {
   padding: 14px;
@@ -613,10 +626,10 @@
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: rgba(56, 189, 248, 0.14);
-  border: 1px solid rgba(168, 219, 34, 0.45);
-  color: var(--brand);
-  box-shadow: 0 0 18px rgba(168, 219, 34, 0.22);
+  background: var(--bg-active);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  color: var(--brand-text);
+  box-shadow: 0 0 14px rgba(16, 185, 129, 0.16);
 }
 .pipe-node strong { font-size: 12px; }
 .pipe-node span { font-size: 11px; color: var(--text-muted); }
@@ -656,7 +669,7 @@
   gap: var(--sp-2);
 }
 .spec-card:hover { transform: translateY(-3px); }
-.spec-card .icon { color: var(--brand); }
+.spec-card .icon { color: var(--brand-text); }
 .spec-card h3 { margin: 0; font-size: var(--text-md); font-weight: 600; }
 .spec-card p { margin: 0; font-size: var(--text-sm); color: var(--text-secondary); }
 
