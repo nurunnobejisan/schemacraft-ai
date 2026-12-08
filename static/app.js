@@ -1448,20 +1448,20 @@ async function openExportDialog() {
   const hasWeb = Boolean(state.webAnalysis);
   const siteName = hasWeb ? state.webAnalysis.profile.site_name || "Website" : "";
   const defaultTitle = hasWeb ? `${siteName} - Schema Optimization` : "";
-  const tabCount = hasWeb ? state.webAnalysis.pages.length + 1 : 0;
+  const tabCount = hasWeb ? state.webAnalysis.pages.length : 0;
 
   let gdocsHelpText = "Crawl a website URL first (in AI Prompt) to generate a multi-tab Google Doc.";
   if (hasWeb && !state.gdocsAvailable) {
     gdocsHelpText = "gdocs CLI was not found on this host. You can still download the Multi-Tab HTML pack or Markdown Deck.";
   } else if (hasWeb && state.gdocsAvailable && !state.gdocsAuthenticated) {
-    gdocsHelpText = `Ready to export "${escapeHtml(siteName)}" (${tabCount} tabs: Definition + ${state.webAnalysis.pages.length} page schemas). Sign in to Google Docs when prompted.`;
+    gdocsHelpText = `Ready to export "${escapeHtml(siteName)}" (${tabCount} page tabs starting at Tab 1: ${escapeHtml(state.webAnalysis.pages[0]?.tab_title || "Home Page Schema")} — with JSON-LD & Important Recommendations). Sign in to Google Docs when prompted.`;
   } else if (hasWeb && state.gdocsAvailable && state.gdocsAuthenticated) {
-    gdocsHelpText = `Ready to publish "${escapeHtml(siteName)}" (${tabCount} tabs: Definition + ${state.webAnalysis.pages.length} page schemas) via gdocs CLI.`;
+    gdocsHelpText = `Ready to publish "${escapeHtml(siteName)}" (${tabCount} page tabs starting at Tab 1: ${escapeHtml(state.webAnalysis.pages[0]?.tab_title || "Home Page Schema")} — with JSON-LD & Important Recommendations) via gdocs CLI.`;
   }
 
   const tabPills = hasWeb
-    ? ["Definition", ...state.webAnalysis.pages.map((p) => p.tab_title)]
-        .map((t) => `<span class="sc-badge" style="font-size:10px;">${escapeHtml(t)}</span>`)
+    ? state.webAnalysis.pages
+        .map((p, idx) => `<span class="sc-badge" style="font-size:10px;">t.${idx} · ${escapeHtml(p.tab_title)}</span>`)
         .join("")
     : "";
 

@@ -305,3 +305,36 @@ def test_phase7_background_crawl_override_and_unified_export(monkeypatch):
     json_resp = client.post("/api/export", json={"job_id": job_id, "format": "json"})
     assert json_resp.status_code == 200
     assert "site_entity_graph" in json_resp.json()
+
+
+def test_hospitality_tab_titles_and_breadcrumb_upgrade_recommendation():
+    from engine.export.markdown import build_page_recommendations
+
+    base = "https://hotelteatro.example/"
+    expected_tabs = [
+        ("https://hotelteatro.example/rooms-suites/", "Rooms & Suites Page Schema"),
+        ("https://hotelteatro.example/group-offers/", "Group Offers Page Schema"),
+        ("https://hotelteatro.example/the-study/", "The Study Page Schema"),
+        ("https://hotelteatro.example/gather/", "Gather Page Schema"),
+        ("https://hotelteatro.example/history/", "History Page Schema"),
+        ("https://hotelteatro.example/dog-friendly/", "Dog-Friendly Page Schema"),
+        ("https://hotelteatro.example/local-area/", "Local Area Page Schema"),
+    ]
+    for url, tab in expected_tabs:
+        cls = classify_page_detailed(PageData(requested_url=url, canonical_url=url, title=tab), base)
+        assert cls.tab_title == tab
+
+    prof = _profile("Hotel")
+    thin_room = PageData(
+        requested_url="https://hotelteatro.example/rooms-suites/",
+        canonical_url="https://hotelteatro.example/rooms-suites/",
+        page_type="rooms",
+        tab_title="Rooms & Suites Page Schema",
+        title="Rooms & Suites",
+        existing_jsonld=[{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": []}],
+        existing_types=["BreadcrumbList"],
+    )
+    res = generate_page_schema(prof, thin_room)
+    recs = build_page_recommendations(res)
+    assert any("BreadcrumbList" in r for r in recs)
+    assert any("HotelRoom" in r or "Suite" in r for r in recs)

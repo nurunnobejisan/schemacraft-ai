@@ -46,6 +46,21 @@ PAGE_TYPE_RULES: List[Tuple[str, str, List[str]]] = [
     ("hotel", "Hotel Overview Page Schema", ["hotel", "resort", "inn", "property"]),
 ]
 
+# Crisp per-subpage tab titles so related pages get distinct Google Doc / report tabs
+SPECIFIC_SLUG_TAB_RULES: List[Tuple[str, str, Tuple[str, ...]]] = [
+    ("offers", "Group Offers Page Schema", ("group-offers", "group-bookings")),
+    ("offers", "Special Offers Page Schema", ("special-offers",)),
+    ("dining", "The Study Page Schema", ("the-study",)),
+    ("explore", "Experiences Page Schema", ("experiences", "experience")),
+    ("private_events", "Gather Page Schema", ("gather",)),
+    ("private_events", "Meetings & Events Page Schema", ("meetings-events", "meetings")),
+    ("explore", "Local Area Page Schema", ("local-area", "neighborhood")),
+    ("about", "Our Hotel Page Schema", ("our-hotel",)),
+    ("about", "History Page Schema", ("history", "our-story")),
+    ("about", "Dog-Friendly Page Schema", ("dog-friendly", "pet-friendly", "pets")),
+    ("about", "Art Collection Page Schema", ("art-collection",)),
+]
+
 CANONICAL_TYPE_MAP: Dict[str, str] = {
     "home": "Home",
     "about": "About",
@@ -139,6 +154,11 @@ def classify_page(url: str, base_url: str, title: str = "", h1: str = "") -> Tup
 
     if path == base_path or path == "":
         return "home", "Home Page Schema"
+
+    leaf = path.split("/")[-1]
+    for ptype, specific_tab, slug_tokens in SPECIFIC_SLUG_TAB_RULES:
+        if leaf in slug_tokens:
+            return ptype, specific_tab
 
     combined = f"{path} {title.lower()} {h1.lower()}"
     for ptype, default_tab, keywords in PAGE_TYPE_RULES:

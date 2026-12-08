@@ -178,18 +178,21 @@ def test_multitab_exporter_batches_and_html(monkeypatch):
 
     pg_ops = _build_page_batch(page2)
     assert any(op.get("op") == "insert-table" for op in pg_ops)
+    assert any(op.get("op") == "horizontal-rule" for op in pg_ops)
     assert any(op.get("op") == "bullet-list" for op in pg_ops)
+    assert any(op.get("text") == "Important Recommendations" for op in pg_ops)
     assert any("redirects (301)" in json.dumps(op) for op in pg_ops)
 
     md = render_markdown_deck(analysis)
     assert "Page Tabs Overview" in md
     assert "Amenities Page Schema" in md
+    assert "### Important Recommendations" in md
 
     html_doc = render_multitab_html(analysis)
     assert "<!DOCTYPE html>" in html_doc
-    assert "Example Boutique Hotel" in html_doc
     assert "Home Page Schema" in html_doc
     assert "Amenities Page Schema" in html_doc
+    assert "Important Recommendations" in html_doc
 
     monkeypatch.setattr("engine.export.gdocs.resolve_gdocs_bin", lambda: "/usr/local/bin/gdocs")
     calls = []
@@ -211,9 +214,15 @@ def test_multitab_exporter_batches_and_html(monkeypatch):
     out = export_to_google_doc(analysis, doc_title="Custom Title")
     assert out["doc_id"] == "doc-123"
     assert out["title"] == "Custom Title"
-    assert len(out["tabs"]) == 3
-    assert [t["tab_id"] for t in out["tabs"]] == ["t.0", "t.1", "t.2"]
+    assert len(out["tabs"]) == 2
+    assert [t["title"] for t in out["tabs"]] == ["Home Page Schema", "Amenities Page Schema"]
+    assert [t["tab_id"] for t in out["tabs"]] == ["t.0", "t.1"]
     assert any("--auto-fit-tables" in c for c in calls)
+
+    out_with_def = export_to_google_doc(analysis, doc_title="With Definition", include_definition_tab=True)
+    assert len(out_with_def["tabs"]) == 3
+    assert [t["title"] for t in out_with_def["tabs"]] == ["Definition", "Home Page Schema", "Amenities Page Schema"]
+    assert [t["tab_id"] for t in out_with_def["tabs"]] == ["t.0", "t.1", "t.2"]
 
 
 def test_api_health_and_export_endpoints(monkeypatch):

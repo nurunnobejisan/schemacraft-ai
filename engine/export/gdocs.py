@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from ..models import PageSchemaResult, SiteAnalysisResult
-from .markdown import format_script_pretty
+from .markdown import build_page_recommendations, format_script_pretty
 
 
 def resolve_gdocs_bin() -> Optional[str]:
@@ -160,17 +160,26 @@ def _build_definition_batch(analysis: SiteAnalysisResult, title: str = "") -> Li
     ]
 
 
+def _unique_tab_title(raw_title: str, fallback: str, used_titles: set[str], suffix_num: int) -> str:
+    tname = _normalize_tab_title(raw_title, fallback)
+    if tname in used_titles:
+        suffix = f" ({suffix_num})"
+        tname = f"{tname[:95 - len(suffix)]}{suffix}"
+    used_titles.add(tname)
+    return tname
+
+
 def _build_page_batch(page: PageSchemaResult) -> List[Dict[str, Any]]:
     ctype = page.canonical_type or page.page_type
     conf_pct = f"{round(page.confidence * 100)}%"
     meta_table = [
-        ["Detected Type", "Confidence", "Validation Score", "@graph Topology", "Generated Types"],
+        ["Canonical Type", "Confidence", "Validation Score", "Schema.org @types", "@graph Topology"],
         [
             ctype,
             conf_pct,
             f"{page.score}/100",
-            f"{len(page.graph_nodes)} nodes / {len(page.graph_edges)} edges",
             ", ".join(page.generated_types) or "—",
+            f"{len(page.graph_nodes)} nodes · {len(page.graph_edges)} edges",
         ],
     ]
 
@@ -195,22 +204,6 @@ def _build_page_batch(page: PageSchemaResult) -> List[Dict[str, Any]]:
     ops.extend([
         {"op": "insert-table", "table_data": meta_table, "table_header_bold": True},
         {"op": "style-table", "table_num": 1, "bg_color": "#eef2f6", "row": 0},
-    ])
-
-    if page.checks:
-        ops.append({"op": "heading", "text": "Validation Notes", "level": "2", "font_size": 13, "text_color": "#1a1a1a", "bold": True, "space_above": 10, "space_below": 4})
-        bullet_items = [
-            f"[{'PASS' if chk.passed else chk.severity.upper()}] {chk.name}: {chk.message}"
-            for chk in page.checks[:8]
-        ]
-        ops.append({"op": "bullet-list", "items": bullet_items})
-
-    if page.needs_input:
-        ops.append({"op": "heading", "text": "Needs Input (Missing Fields)", "level": "2", "font_size": 13, "text_color": "#1a1a1a", "bold": True, "space_above": 10, "space_below": 4})
-        ops.append({"op": "bullet-list", "items": [f"{m.schema_type}.{m.field} ({m.severity}): {m.reason}" for m in page.needs_input[:10]]})
-
-    ops.extend([
-        {"op": "heading", "text": "JSON-LD Implementation", "level": "2", "font_size": 13, "text_color": "#1a1a1a", "bold": True, "space_above": 12, "space_below": 4},
         {"op": "horizontal-rule"},
         {
             "op": "append",
@@ -221,11 +214,37 @@ def _build_page_batch(page: PageSchemaResult) -> List[Dict[str, Any]]:
             "paragraph_bg_color": "#F8F9FA",
         },
     ])
+
+    recs = build_page_recommendations(page)
+    if recs:
+        ops.append({
+            "op": "heading",
+            "text": "Important Recommendations",
+            "level": "2",
+            "font_size": 13,
+            "text_color": "#1a73e8",
+            "bold": True,
+            "space_above": 12,
+            "space_below": 4,
+        })
+        ops.append({"op": "bullet-list", "items": recs})
+
     return ops
 
 
-def export_to_google_doc(analysis: SiteAnalysisResult, doc_title: str = "") -> Dict[str, Any]:
-    """Create a multi-tab Google Doc via the gdocs CLI and return its URL and tab links."""
+def _write_tab_batch(gdocs_bin: str, doc_id: str, tab_id: str, batch_ops: List[Dict[str, Any]], tmp_path: str) -> None:
+    with open(tmp_path, "w", encoding="utf-8") as f:
+        json.dump(batch_ops, f, ensure_ascii=False)
+    _run_gdocs([gdocs_bin, "mutate", "batch", doc_id, "--replace-all", "--auto-fit-tables", "--tab", tab_id, "-f", tmp_path])
+
+
+def export_to_google_doc(
+    analysis: SiteAnalysisResult,
+    doc_title: str = "",
+    *,
+    include_definition_tab: bool = False,
+) -> Dict[str, Any]:
+    """Create a tab-focused multi-tab Google Doc via the gdocs CLI and return its URL and tab links."""
     gdocs_bin = resolve_gdocs_bin()
     if not gdocs_bin:
         raise FileNotFoundError("gdocs CLI is not installed on this host.")
@@ -234,34 +253,58 @@ def export_to_google_doc(analysis: SiteAnalysisResult, doc_title: str = "") -> D
     doc_info = _run_gdocs([gdocs_bin, "mutate", "create", "--title", title, "--json"], capture_json=True)
     doc_id = doc_info["id"]
 
-    _run_gdocs([gdocs_bin, "mutate", "rename-tab", doc_id, "t.0", "Definition"])
+    tabs_out: List[Dict[str, str]] = []
+    used_titles: set[str] = set()
 
     with tempfile.TemporaryDirectory() as tmpdir:
-        def_path = os.path.join(tmpdir, "def.json")
-        with open(def_path, "w", encoding="utf-8") as f:
-            json.dump(_build_definition_batch(analysis, title=title), f, ensure_ascii=False)
-        _run_gdocs([gdocs_bin, "mutate", "batch", doc_id, "--replace-all", "--auto-fit-tables", "--tab", "t.0", "-f", def_path])
+        if include_definition_tab or not analysis.pages:
+            _run_gdocs([gdocs_bin, "mutate", "rename-tab", doc_id, "t.0", "Definition"])
+            used_titles.add("Definition")
+            _write_tab_batch(
+                gdocs_bin,
+                doc_id,
+                "t.0",
+                _build_definition_batch(analysis, title=title),
+                os.path.join(tmpdir, "def.json"),
+            )
+            tabs_out.append({
+                "title": "Definition",
+                "tab_id": "t.0",
+                "url": f"https://docs.google.com/document/d/{doc_id}/edit?tab=t.0",
+            })
+            remaining_pages = list(enumerate(analysis.pages, start=1))
+        else:
+            first_page = analysis.pages[0]
+            first_title = _unique_tab_title(first_page.tab_title, "Home Page Schema", used_titles, 1)
+            _run_gdocs([gdocs_bin, "mutate", "rename-tab", doc_id, "t.0", first_title])
+            _write_tab_batch(
+                gdocs_bin,
+                doc_id,
+                "t.0",
+                _build_page_batch(first_page),
+                os.path.join(tmpdir, "tab_0.json"),
+            )
+            tabs_out.append({
+                "title": first_title,
+                "tab_id": "t.0",
+                "url": f"https://docs.google.com/document/d/{doc_id}/edit?tab=t.0",
+            })
+            remaining_pages = [(idx, pg) for idx, pg in enumerate(analysis.pages[1:], start=1)]
 
-        tabs_out: List[Dict[str, str]] = [
-            {"title": "Definition", "tab_id": "t.0", "url": f"https://docs.google.com/document/d/{doc_id}/edit?tab=t.0"}
-        ]
-        used_titles = {"Definition"}
-        for idx, page in enumerate(analysis.pages, start=1):
-            tname = _normalize_tab_title(page.tab_title, f"Page {idx}")
-            if tname in used_titles:
-                suffix = f" ({idx})"
-                tname = f"{tname[:95 - len(suffix)]}{suffix}"
-            used_titles.add(tname)
-
+        for idx, page in remaining_pages:
+            tname = _unique_tab_title(page.tab_title, f"Page {idx + 1}", used_titles, idx + 1)
             tab_info = _run_gdocs(
                 [gdocs_bin, "mutate", "create-tab", doc_id, "--title", tname, "--index", str(idx), "--json"],
                 capture_json=True,
             )
             tab_id = tab_info["tabId"]
-            bpath = os.path.join(tmpdir, f"tab_{idx}.json")
-            with open(bpath, "w", encoding="utf-8") as f:
-                json.dump(_build_page_batch(page), f, ensure_ascii=False)
-            _run_gdocs([gdocs_bin, "mutate", "batch", doc_id, "--replace-all", "--auto-fit-tables", "--tab", tab_id, "-f", bpath])
+            _write_tab_batch(
+                gdocs_bin,
+                doc_id,
+                tab_id,
+                _build_page_batch(page),
+                os.path.join(tmpdir, f"tab_{idx}.json"),
+            )
             tabs_out.append({
                 "title": tname,
                 "tab_id": tab_id,
