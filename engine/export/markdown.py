@@ -85,6 +85,23 @@ def build_page_recommendations(page: PageSchemaResult) -> List[str]:
             f"No existing JSON-LD was detected on this URL; implementing this {ctype} @graph establishes machine-readable entity coverage."
         )
 
+    # Surface Google Rich Results readiness findings (search.google.com/test/rich-results)
+    rrt = getattr(page, "rich_results_audit", None) or {}
+    eligible = rrt.get("eligible_features") or []
+    if eligible:
+        tips.append(
+            f"Google Rich Results Test eligible ({len(eligible)}): {', '.join(eligible[:5])}."
+        )
+    for det in (rrt.get("detections") or [])[:3]:
+        if det.get("missing_required"):
+            tips.append(
+                f"Rich Result blocker ({det['feature']}): add required {', '.join(det['missing_required'][:3])}."
+            )
+        elif det.get("missing_recommended") and len(det["missing_recommended"]) <= 4:
+            tips.append(
+                f"Enhance {det['feature']} rich snippet: add recommended {', '.join(det['missing_recommended'][:3])}."
+            )
+
     # Surface concrete missing fields recorded in needs_input
     for item in page.needs_input[:4]:
         tips.append(f"Add missing {item.schema_type}.{item.field} ({item.severity}): {item.reason}")

@@ -151,6 +151,7 @@ class PageData(BaseModel):
     depth: int = 0
     fetch_method: str = "httpx"  # httpx | playwright
     status_code: int = 200
+    in_language: str = "en-US"
     page_type: str = "generic"
     tab_title: str = ""
     title: str = ""
@@ -162,6 +163,14 @@ class PageData(BaseModel):
     og_image_width: Optional[int] = None
     og_image_height: Optional[int] = None
     og_image_caption: str = ""
+    author_name: str = ""
+    date_published: str = ""
+    date_modified: str = ""
+    brand_name: str = ""
+    sku: str = ""
+    gtin: str = ""
+    availability: str = ""
+    videos: List[Dict[str, str]] = Field(default_factory=list)
     paragraphs: List[str] = Field(default_factory=list)
     list_items: List[str] = Field(default_factory=list)
     visible_text: str = ""
@@ -225,6 +234,7 @@ class PageSchemaResult(BaseModel):
     existing_types: List[str] = Field(default_factory=list)
     generated_types: List[str] = Field(default_factory=list)
     existing_jsonld: List[Dict[str, Any]] = Field(default_factory=list)
+    rich_results_audit: Dict[str, Any] = Field(default_factory=dict)
     graph_nodes: List[Dict[str, Any]] = Field(default_factory=list)
     graph_edges: List[Dict[str, str]] = Field(default_factory=list)
 

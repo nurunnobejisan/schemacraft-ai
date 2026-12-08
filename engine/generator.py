@@ -7,6 +7,7 @@ from typing import Any, Dict, List, Set
 from .builders import build_page_graph, build_site_entity_graph
 from .models import ClassificationResult, PageExtract, PageSchemaResult, SiteProfile
 from .validator import build_fix_suggestions, extract_graph_topology, validate_schema
+from .vocab import audit_rich_results_eligibility
 
 
 def _flatten_types(blocks: List[Dict[str, Any]]) -> List[str]:
@@ -37,6 +38,7 @@ def generate_page_schema(
     score, checks = validate_schema(schema_obj, page=page)
     fixes = build_fix_suggestions(checks)
     nodes, edges = extract_graph_topology(schema_obj)
+    rrt_audit = audit_rich_results_eligibility(schema_obj)
 
     existing_types = _flatten_types(page.existing_jsonld)
     generated_types = _flatten_types([schema_obj])
@@ -60,6 +62,7 @@ def generate_page_schema(
         existing_types=existing_types,
         generated_types=generated_types,
         existing_jsonld=page.existing_jsonld,
+        rich_results_audit=rrt_audit,
         graph_nodes=nodes,
         graph_edges=edges,
     )

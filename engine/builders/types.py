@@ -66,7 +66,7 @@ def build_webpage_node(
         "isPartOf": {"@id": f"{base}#website"},
         "about": {"@id": f"{base}#hotel"},
         "breadcrumb": {"@id": f"{url}#breadcrumb"},
-        "inLanguage": "en-US",
+        "inLanguage": page.in_language or "en-US",
     }
     if desc:
         node["description"] = desc
@@ -145,8 +145,12 @@ def _build_product(profile: SiteProfile, page: PageData) -> Tuple[List[Dict[str,
         "@id": prod_id,
         "name": page.h1 or page.title or page.tab_title,
         "url": url,
-        "brand": {"@id": f"{profile.base_url}#organization"},
+        "brand": {"@type": "Brand", "name": page.brand_name} if page.brand_name else {"@id": f"{profile.base_url}#organization"},
     }
+    if page.sku:
+        prod["sku"] = page.sku
+    if page.gtin:
+        prod["gtin"] = page.gtin
     desc = page.meta_description or (page.paragraphs[0] if page.paragraphs else "")
     if desc:
         prod["description"] = desc
@@ -169,6 +173,8 @@ def _build_product(profile: SiteProfile, page: PageData) -> Tuple[List[Dict[str,
             "price": p0.amount,
             "seller": {"@id": f"{profile.base_url}#organization"},
         }
+        if page.availability:
+            offer["availability"] = page.availability
         prod["offers"] = offer
     else:
         missing.append(MissingField(
@@ -213,12 +219,28 @@ def _build_article(profile: SiteProfile, page: PageData) -> Tuple[List[Dict[str,
     else:
         missing.append(MissingField(field="image", schema_type="Article", severity="recommended", reason="Article lead image not found."))
 
-    missing.append(MissingField(
-        field="datePublished",
-        schema_type="Article",
-        severity="recommended",
-        reason="Verify explicit publication date before publishing rich Article markup.",
-    ))
+    if page.author_name:
+        art["author"] = [{"@type": "Person", "name": page.author_name}]
+    else:
+        missing.append(MissingField(
+            field="author",
+            schema_type="Article",
+            severity="recommended",
+            reason="No explicit author byline detected on Article page.",
+        ))
+
+    if page.date_published:
+        art["datePublished"] = page.date_published
+    else:
+        missing.append(MissingField(
+            field="datePublished",
+            schema_type="Article",
+            severity="recommended",
+            reason="Verify explicit publication date before publishing rich Article markup.",
+        ))
+
+    if page.date_modified:
+        art["dateModified"] = page.date_modified
     return [art], missing, "WebPage", art_id
 
 

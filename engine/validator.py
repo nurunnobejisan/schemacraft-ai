@@ -6,7 +6,7 @@ import json
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from .models import PageData, PageSchemaResult, ValidationCheck
-from .vocab import HOTEL_ALLOWED_PROPERTIES, SCHEMA_ORG_VERSION
+from .vocab import HOTEL_ALLOWED_PROPERTIES, SCHEMA_ORG_VERSION, audit_rich_results_eligibility
 
 REQUIRED_FIELDS_BY_TYPE: Dict[str, Tuple[str, ...]] = {
     "Organization": ("name", "url"),
@@ -370,6 +370,24 @@ def validate_schema(
             message=f"Includes structured entities: {', '.join(sorted(rich_types)[:6])}.",
         ))
         score += 10
+
+    # 8. Google Search Central & Rich Results Test readiness audit
+    rrt = audit_rich_results_eligibility(schema_obj)
+    if rrt["detections"]:
+        if rrt["error_count"] == 0:
+            checks.append(ValidationCheck(
+                name="Google Rich Results Readiness",
+                passed=True,
+                severity="pass",
+                message=f"Eligible features ({len(rrt['eligible_features'])}): {', '.join(rrt['eligible_features'][:5])}.",
+            ))
+        else:
+            checks.append(ValidationCheck(
+                name="Google Rich Results Readiness",
+                passed=False,
+                severity="warn",
+                message=f"Rich Result requirements missing on: {', '.join(rrt['invalid_features'][:3])} ({rrt['error_count']} required gaps).",
+            ))
 
     return min(100, score), checks
 

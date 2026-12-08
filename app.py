@@ -43,11 +43,19 @@ from engine.models import (
 )
 from engine.validator import extract_graph_topology, validate_schema, validate_site_report
 from engine.vocab import (
+    GOOGLE_RICH_RESULTS_SPEC,
+    GOOGLE_RRT_URL,
+    GOOGLE_SEARCH_GALLERY_URL,
     HOTEL_HIERARCHY,
     HOTEL_PROPERTY_SPEC,
     HOTEL_TRAINING_EXAMPLES,
+    RICH_RESULTS_TRAINING_EXAMPLES,
     SCHEMA_ORG_RELEASE_DATE,
+    SCHEMA_ORG_URL,
     SCHEMA_ORG_VERSION,
+    audit_rich_results_eligibility,
+    export_full_training_jsonl,
+    get_schema_master_system_prompt,
 )
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -192,6 +200,37 @@ async def api_vocab_hotel() -> Dict[str, Any]:
         "properties": HOTEL_PROPERTY_SPEC,
         "training_examples": HOTEL_TRAINING_EXAMPLES,
     }
+
+
+@app.get("/api/vocab/rich-results")
+async def api_vocab_rich_results() -> Dict[str, Any]:
+    """Return trained Schema.org V30.1 + Google Search Central & Rich Results Test specifications."""
+    combined_examples = [*RICH_RESULTS_TRAINING_EXAMPLES, *HOTEL_TRAINING_EXAMPLES]
+    return {
+        "schema_org_version": SCHEMA_ORG_VERSION,
+        "release_date": SCHEMA_ORG_RELEASE_DATE,
+        "sources": {
+            "schema_org": SCHEMA_ORG_URL,
+            "search_gallery": GOOGLE_SEARCH_GALLERY_URL,
+            "rich_results_test": GOOGLE_RRT_URL,
+        },
+        "feature_count": len(GOOGLE_RICH_RESULTS_SPEC),
+        "features": GOOGLE_RICH_RESULTS_SPEC,
+        "training_example_count": len(combined_examples),
+        "training_examples": combined_examples,
+        "system_prompt": get_schema_master_system_prompt(),
+    }
+
+
+@app.get("/api/vocab/training.jsonl")
+async def api_vocab_training_jsonl() -> PlainTextResponse:
+    """Download the complete Schema.org V30.1 + Google Rich Results SFT training corpus in JSONL format."""
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        out_path = export_full_training_jsonl(Path(tmpdir) / "schemacraft_training.jsonl")
+        content = out_path.read_text(encoding="utf-8")
+    return PlainTextResponse(content, media_type="application/x-ndjson")
 
 
 @app.post("/api/analyze", response_model=SiteAnalysisResult)
@@ -557,10 +596,12 @@ async def api_validate(req: ValidateRequest) -> Dict[str, Any]:
         }
     score, checks = validate_schema(parsed)
     nodes, edges = extract_graph_topology(parsed)
+    rrt = audit_rich_results_eligibility(parsed)
     return {
         "valid": True,
         "score": score,
         "checks": [c.model_dump() for c in checks],
+        "rich_results": rrt,
         "graph_nodes": nodes,
         "graph_edges": edges,
     }

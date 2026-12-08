@@ -14,7 +14,7 @@ import httpx
 from pydantic import BaseModel, Field
 
 from .models import FAQItem, PageData
-from .vocab import get_hotel_system_prompt
+from .vocab import get_hotel_system_prompt, get_schema_master_system_prompt
 
 
 class EnrichmentResult(BaseModel):
@@ -154,6 +154,8 @@ class OpenAICompatibleProvider(BaseEnrichmentProvider):
                     "role": "system",
                     "content": (
                         "You output strict JSON grounded only in provided page text. "
+                        + get_schema_master_system_prompt()
+                        + " "
                         + get_hotel_system_prompt()
                     ),
                 },

@@ -853,6 +853,180 @@ def _extract_internal_links(soup: BeautifulSoup, page_url: str, base_url: str) -
     return links
 
 
+def _extract_rich_metadata(
+    soup: BeautifulSoup,
+    jsonld_nodes: List[Dict[str, Any]],
+    visible_text: str,
+    title: str,
+    base_url: str,
+    og_image: str,
+) -> Dict[str, Any]:
+    """Extract author, dates, language, SKU/GTIN/brand/availability, and videos without fabrication."""
+    html_tag = soup.find("html")
+    in_language = _clean_text(html_tag.get("lang", "")) if html_tag else ""
+    if not in_language:
+        in_language = "en-US"
+
+    author_name = ""
+    date_published = ""
+    date_modified = ""
+    brand_name = ""
+    sku = ""
+    gtin = ""
+    availability = ""
+    og_video = ""
+
+    for m in soup.find_all("meta"):
+        k = (m.get("name") or m.get("property") or m.get("itemprop") or "").lower()
+        val = _clean_text(m.get("content", ""))
+        if not val:
+            continue
+        if k in ("author", "article:author", "parsely-author") and not author_name:
+            author_name = val
+        elif k in ("article:published_time", "publishdate", "datepublished", "date") and not date_published:
+            date_published = val
+        elif k in ("article:modified_time", "datemodified", "lastmod") and not date_modified:
+            date_modified = val
+        elif k in ("product:brand", "brand") and not brand_name:
+            brand_name = val
+        elif k in ("product:retailer_item_id", "sku") and not sku:
+            sku = val
+        elif k in ("product:availability", "availability") and not availability:
+            availability = val
+        elif k in ("og:video", "og:video:url", "og:video:secure_url") and not og_video:
+            og_video = val
+
+    # Check <time datetime="..."> and rel="author" / class="author"
+    if not date_published:
+        t_pub = soup.find("time", attrs={"itemprop": "datePublished"}) or soup.find("time", datetime=True)
+        if t_pub and t_pub.get("datetime"):
+            date_published = _clean_text(t_pub.get("datetime", ""))
+    if not date_modified:
+        t_mod = soup.find("time", attrs={"itemprop": "dateModified"})
+        if t_mod and t_mod.get("datetime"):
+            date_modified = _clean_text(t_mod.get("datetime", ""))
+    if not author_name:
+        a_tag = (
+            soup.find(attrs={"rel": "author"})
+            or soup.find(attrs={"itemprop": "author"})
+            or soup.find(class_=re.compile(r"\b(author-name|byline|post-author)\b", re.I))
+        )
+        if a_tag:
+            cand = _clean_text(a_tag.get_text(" ", strip=True))
+            cand = re.sub(r"^by\s+", "", cand, flags=re.I).strip()
+            if 2 <= len(cand) <= 60:
+                author_name = cand
+
+    # Check existing JSON-LD for factual product/article metadata
+    for n in jsonld_nodes:
+        if not date_published and isinstance(n.get("datePublished"), str):
+            date_published = _clean_text(n["datePublished"])
+        if not date_modified and isinstance(n.get("dateModified"), str):
+            date_modified = _clean_text(n["dateModified"])
+        if not author_name and n.get("author"):
+            a = n["author"][0] if isinstance(n["author"], list) else n["author"]
+            if isinstance(a, dict) and a.get("name"):
+                author_name = _clean_text(str(a["name"]))
+            elif isinstance(a, str):
+                author_name = _clean_text(a)
+        if not sku and isinstance(n.get("sku"), str):
+            sku = _clean_text(n["sku"])
+        if not gtin:
+            for gk in ("gtin", "gtin13", "gtin14", "gtin12", "gtin8"):
+                if isinstance(n.get(gk), str) and n[gk].strip():
+                    gtin = _clean_text(n[gk])
+                    break
+        if not brand_name and n.get("brand"):
+            b = n["brand"]
+            brand_name = _clean_text(b.get("name", "")) if isinstance(b, dict) else _clean_text(str(b))
+
+    # Regex fallbacks in visible text for explicit SKU / GTIN / Stock markers
+    if not sku:
+        m_sku = re.search(r"\bSKU\s*[:#]\s*([A-Za-z0-9._-]{3,32})", visible_text, re.I)
+        if m_sku:
+            sku = m_sku.group(1)
+    if not gtin:
+        m_gtin = re.search(r"\b(?:GTIN|UPC|EAN)\s*[:#]?\s*(\d{8,14})\b", visible_text, re.I)
+        if m_gtin:
+            gtin = m_gtin.group(1)
+    if not brand_name:
+        m_brand = re.search(
+            r"\bBrand\s*:\s*([A-Z][A-Za-z0-9 &'-]{1,40}?)(?=\s*(?:[·|•,\n]|Price\b|In\s+Stock\b|SKU\b|GTIN\b|$))",
+            visible_text,
+        )
+        if m_brand:
+            brand_name = m_brand.group(1).strip()
+
+    low_vis = visible_text.lower()
+    if not availability:
+        if "in stock" in low_vis or "instock" in low_vis:
+            availability = "https://schema.org/InStock"
+        elif "out of stock" in low_vis or "sold out" in low_vis:
+            availability = "https://schema.org/OutOfStock"
+        elif "preorder" in low_vis or "pre-order" in low_vis:
+            availability = "https://schema.org/PreOrder"
+    elif not availability.startswith("http"):
+        if "in stock" in availability.lower() or availability.lower() == "instock":
+            availability = "https://schema.org/InStock"
+        elif "out of stock" in availability.lower():
+            availability = "https://schema.org/OutOfStock"
+
+    videos: List[Dict[str, str]] = []
+    seen_vid: Set[str] = set()
+    for n in jsonld_nodes:
+        if n.get("@type") == "VideoObject":
+            c_url = str(n.get("contentUrl") or n.get("embedUrl") or "")
+            if c_url and c_url not in seen_vid:
+                seen_vid.add(c_url)
+                thumb = n.get("thumbnailUrl")
+                if isinstance(thumb, list) and thumb:
+                    thumb = str(thumb[0])
+                videos.append({
+                    "name": _clean_text(str(n.get("name") or title or "Video")),
+                    "description": _clean_text(str(n.get("description") or "")),
+                    "content_url": c_url,
+                    "thumbnail_url": str(thumb or og_image or ""),
+                    "upload_date": _clean_text(str(n.get("uploadDate") or date_published or "")),
+                })
+    for vtag in soup.find_all("video"):
+        src = (vtag.get("src") or "").strip()
+        if not src:
+            src_child = vtag.find("source")
+            src = (src_child.get("src") or "").strip() if src_child else ""
+        if src:
+            abs_src = urljoin(base_url, src)
+            if abs_src not in seen_vid:
+                seen_vid.add(abs_src)
+                poster = (vtag.get("poster") or "").strip()
+                videos.append({
+                    "name": _clean_text(title or "Video"),
+                    "description": "",
+                    "content_url": abs_src,
+                    "thumbnail_url": urljoin(base_url, poster) if poster else og_image,
+                    "upload_date": date_published,
+                })
+    if og_video and og_video not in seen_vid:
+        videos.append({
+            "name": _clean_text(title or "Featured Video"),
+            "description": "",
+            "content_url": og_video,
+            "thumbnail_url": og_image,
+            "upload_date": date_published,
+        })
+
+    return {
+        "in_language": in_language,
+        "author_name": author_name,
+        "date_published": date_published,
+        "date_modified": date_modified,
+        "brand_name": brand_name,
+        "sku": sku,
+        "gtin": gtin,
+        "availability": availability,
+        "videos": videos[:8],
+    }
+
+
 def extract_page_data(
     html: str,
     requested_url: str,
@@ -946,6 +1120,7 @@ def extract_page_data(
     hours = _extract_hours(soup, jsonld_nodes, _clean_text(soup.get_text(" ", strip=True)))
     attractions = _extract_attractions(jsonld_nodes, soup_clean) if page_type == "explore" else []
     rooms, offers = _extract_rooms_or_offers(soup_clean, page_type, canonical_url)
+    rich_meta = _extract_rich_metadata(soup, jsonld_nodes, visible_text, title, base_url, og_image)
 
     return PageData(
         requested_url=requested_url,
@@ -954,6 +1129,7 @@ def extract_page_data(
         depth=depth,
         fetch_method=fetch_method,
         status_code=status_code,
+        in_language=rich_meta["in_language"],
         page_type=page_type,
         tab_title=tab_title,
         title=title,
@@ -965,6 +1141,14 @@ def extract_page_data(
         og_image_width=og_w,
         og_image_height=og_h,
         og_image_caption=og_cap,
+        author_name=rich_meta["author_name"],
+        date_published=rich_meta["date_published"],
+        date_modified=rich_meta["date_modified"],
+        brand_name=rich_meta["brand_name"],
+        sku=rich_meta["sku"],
+        gtin=rich_meta["gtin"],
+        availability=rich_meta["availability"],
+        videos=rich_meta["videos"],
         paragraphs=paragraphs[:25],
         list_items=list_items[:40],
         visible_text=visible_text[:8000],
