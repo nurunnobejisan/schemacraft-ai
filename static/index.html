@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SchemaCraft AI — Schema Optimization &amp; Visual Knowledge Graph Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="bg-glow"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="5" r="2.5"></circle>
+          <circle cx="5" cy="18" r="2.5"></circle>
+          <circle cx="19" cy="18" r="2.5"></circle>
+          <path d="M10.8 7.2L6.2 15.8M13.2 7.2l4.6 8.6M7.5 18h9"></path>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-name">SchemaCraft AI</div>
+        <div class="brand-sub">Schema.org @graph Studio &amp; Google Docs Generator</div>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <div id="gdocsStatusBadge" class="status-pill">Checking Google Docs CLI...</div>
+      <button id="openValidatorBtn" class="btn btn-ghost" type="button">JSON-LD Sandbox</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Command Hero -->
+    <section class="command-card">
+      <div class="command-header">
+        <div>
+          <h1>Turn any website into validated Schema.org Docs</h1>
+          <p>Paste a root website URL (auto-crawls sitemap &amp; nav) or specific page URLs. Inspect the live <code>@graph</code> Knowledge Graph, Rich Snippet preview, and push straight to a multi-tab Google Doc.</p>
+        </div>
+        <div class="presets">
+          <span class="preset-label">Presets:</span>
+          <button class="preset-chip" data-urls="https://maisonmetier.com/amenities-experiences/&#10;https://maisonmetier.com/explore/&#10;https://maisonmetier.com/private-events/&#10;https://maisonmetier.com/gallery/">Maison Métier (4 URLs)</button>
+          <button class="preset-chip" data-urls="https://hotelteatro.com/">Hotel Teatro</button>
+          <button class="preset-chip" data-urls="https://senzahotel.com/">Senza Hotel</button>
+          <button class="preset-chip" data-urls="https://sopranarooftop.com/">Soprana Rooftop</button>
+        </div>
+      </div>
+
+      <form id="analyzeForm" class="command-form">
+        <div class="url-input-wrap">
+          <textarea id="urlsInput" rows="2" placeholder="Enter website URL (e.g. https://hotelteatro.com/) or multiple page URLs one per line..."></textarea>
+        </div>
+        <div class="controls-row">
+          <label class="control-field">
+            <span>Entity Type</span>
+            <select id="entityTypeSelect">
+              <option value="auto">Auto-Detect</option>
+              <option value="Hotel">Hotel / Resort</option>
+              <option value="Restaurant">Restaurant / Bar</option>
+              <option value="LocalBusiness">LocalBusiness</option>
+            </select>
+          </label>
+          <label class="control-field">
+            <span>Max Pages</span>
+            <select id="maxPagesSelect">
+              <option value="4">4 pages</option>
+              <option value="8" selected>8 pages</option>
+              <option value="12">12 pages</option>
+              <option value="16">16 pages</option>
+            </select>
+          </label>
+          <button id="analyzeBtn" class="btn btn-primary" type="submit">
+            <span class="btn-label">Analyze &amp; Generate Schemas</span>
+            <span class="spinner hidden" id="analyzeSpinner"></span>
+          </button>
+        </div>
+      </form>
+      <div id="errorBanner" class="error-banner hidden"></div>
+    </section>
+
+    <!-- Empty State -->
+    <section id="emptyState" class="empty-state">
+      <div class="empty-grid">
+        <div class="feature-card">
+          <div class="feature-icon amber">01</div>
+          <h3>Smart Hospitality &amp; Local Crawler</h3>
+          <p>Resolves canonical redirects, parses FAQs, room cards, EventVenues (including WordPress AJAX tabs), gallery photography, NAP, and booking actions.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon cyan">02</div>
+          <h3>Visual @graph Explorer</h3>
+          <p>Interactive node-and-edge knowledge graph linking <code>WebSite</code>, <code>Hotel</code>, <code>WebPage</code>, <code>BreadcrumbList</code>, <code>EventVenue</code>, <code>ImageGallery</code>, and <code>FAQPage</code>.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon emerald">03</div>
+          <h3>1-Click Multi-Tab Google Doc</h3>
+          <p>Creates a formatted Google Doc with a <code>Definition</code> tab plus one tab per page, validated with straight quotes ready for production deployment.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Results Workspace -->
+    <section id="workspace" class="workspace hidden">
+      <!-- Site Profile & Export Bar -->
+      <div class="summary-bar">
+        <div class="profile-summary">
+          <div class="profile-badges">
+            <span id="entityTypeBadge" class="type-badge">Hotel</span>
+            <span id="awardBadge" class="award-badge hidden"></span>
+          </div>
+          <h2 id="siteNameHeading">Property Name</h2>
+          <div id="siteMetaLine" class="meta-line"></div>
+        </div>
+
+        <div class="kpi-strip">
+          <div class="kpi-box">
+            <div class="score-ring" id="avgScoreRing">
+              <span id="avgScoreVal">0</span>
+            </div>
+            <div class="kpi-label">Avg Score</div>
+          </div>
+          <div class="kpi-box">
+            <div id="pagesCountVal" class="kpi-num">0</div>
+            <div class="kpi-label">Page Tabs</div>
+          </div>
+          <div class="kpi-box">
+            <div id="nodesCountVal" class="kpi-num">0</div>
+            <div class="kpi-label">@graph Nodes</div>
+          </div>
+          <div class="kpi-box">
+            <div id="deltaCountVal" class="kpi-num">0 → 0</div>
+            <div class="kpi-label">Types Upgrade</div>
+          </div>
+        </div>
+
+        <div class="export-actions">
+          <button id="exportGdocsBtn" class="btn btn-gold" type="button">
+            <span>Create Google Doc</span>
+            <span class="spinner hidden" id="gdocsSpinner"></span>
+          </button>
+          <button id="exportMdBtn" class="btn btn-secondary" type="button">Markdown Deck</button>
+          <button id="exportJsonBtn" class="btn btn-secondary" type="button">JSON Bundle</button>
+        </div>
+      </div>
+
+      <!-- Google Doc Result Toast -->
+      <div id="gdocsResultBanner" class="gdocs-banner hidden"></div>
+
+      <!-- 3-Column Studio -->
+      <div class="studio-grid">
+        <!-- Left Sidebar: Google Doc Tabs -->
+        <aside class="tabs-sidebar">
+          <div class="sidebar-title">Document Tabs</div>
+          <div id="pageTabsList" class="page-tabs-list"></div>
+        </aside>
+
+        <!-- Center Stage -->
+        <div class="stage-panel">
+          <div class="stage-header">
+            <div>
+              <h3 id="activeTabTitle">Page Schema</h3>
+              <a id="activeCanonicalUrl" class="canonical-link" href="#" target="_blank" rel="noopener noreferrer"></a>
+              <span id="redirectNote" class="redirect-pill hidden"></span>
+            </div>
+            <div class="view-switcher">
+              <button class="view-tab active" data-view="graph">Knowledge Graph</button>
+              <button class="view-tab" data-view="code">JSON-LD Code</button>
+              <button class="view-tab" data-view="audit">Rich Snippet &amp; Audit</button>
+            </div>
+          </div>
+
+          <!-- View 1: Visual Knowledge Graph -->
+          <div id="view-graph" class="stage-view active">
+            <div class="graph-toolbar">
+              <div class="legend">
+                <span class="leg-dot" style="--c:#f59e0b"></span>Hotel / Business
+                <span class="leg-dot" style="--c:#38bdf8"></span>WebPage / WebSite
+                <span class="leg-dot" style="--c:#10b981"></span>Breadcrumb / List
+                <span class="leg-dot" style="--c:#a855f7"></span>FAQ / Venue / Gallery
+              </div>
+              <span class="graph-hint">Click any node to inspect its Schema.org properties</span>
+            </div>
+            <div class="graph-wrap">
+              <svg id="graphSvg" viewBox="0 0 900 520" preserveAspectRatio="xMidYMid meet"></svg>
+            </div>
+          </div>
+
+          <!-- View 2: JSON-LD Code -->
+          <div id="view-code" class="stage-view">
+            <div class="code-toolbar">
+              <span id="codeStatusPill" class="code-valid-pill">Valid JSON-LD</span>
+              <button id="copyScriptBtn" class="btn btn-ghost btn-sm" type="button">Copy &lt;script&gt; Tag</button>
+            </div>
+            <pre id="codeBlock" class="code-block"></pre>
+          </div>
+
+          <!-- View 3: Rich Snippet & Audit -->
+          <div id="view-audit" class="stage-view">
+            <div class="audit-layout">
+              <div class="serp-card">
+                <div class="serp-label">Simulated Google Search Rich Result</div>
+                <div id="serpBreadcrumb" class="serp-url"></div>
+                <div id="serpTitle" class="serp-title"></div>
+                <div id="serpDesc" class="serp-desc"></div>
+                <div id="serpChips" class="serp-chips"></div>
+                <div id="serpFaqs" class="serp-faqs"></div>
+              </div>
+
+              <div class="comparison-card">
+                <div class="serp-label">Before vs. After Schema Coverage</div>
+                <div class="diff-row">
+                  <div>
+                    <div class="diff-heading">Live on Site (Existing)</div>
+                    <div id="existingTypesList" class="chips-wrap"></div>
+                  </div>
+                  <div>
+                    <div class="diff-heading">Generated @graph</div>
+                    <div id="generatedTypesList" class="chips-wrap"></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="checks-card">
+                <div class="serp-label">Validation &amp; Rich Results Checks</div>
+                <div id="checksList" class="checks-list"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Drawer: Node Inspector -->
+        <aside class="inspector-panel">
+          <div class="sidebar-title">Entity Inspector</div>
+          <div id="inspectorContent" class="inspector-content">
+            <p class="inspector-empty">Select a node in the Knowledge Graph to inspect its <code>@id</code>, <code>@type</code>, and structured properties.</p>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <!-- JSON-LD Sandbox Modal -->
+  <div id="validatorModal" class="modal hidden">
+    <div class="modal-backdrop" id="closeModalBackdrop"></div>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>JSON-LD Sandbox Validator</h3>
+        <button id="closeModalBtn" class="btn btn-ghost btn-sm" type="button">Close</button>
+      </div>
+      <p class="modal-sub">Paste any <code>&lt;script type="application/ld+json"&gt;</code> block or raw JSON-LD to test syntax, <code>@id</code> references, and Schema.org completeness.</p>
+      <textarea id="sandboxInput" rows="10" placeholder='{ "@context": "https://schema.org", "@graph": [ ... ] }'></textarea>
+      <div class="modal-actions">
+        <button id="runSandboxBtn" class="btn btn-primary" type="button">Validate JSON-LD</button>
+      </div>
+      <div id="sandboxResults" class="sandbox-results"></div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
