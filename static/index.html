@@ -226,6 +226,11 @@
                 <span>Validation</span>
                 <span class="sc-badge" id="valCountBadge">0</span>
               </button>
+              <button class="sc-tab" data-dock="pages" role="tab">
+                <i data-lucide="layers" class="icon icon-sm"></i>
+                <span>Pages &amp; Audit</span>
+                <span class="sc-badge" id="pagesCountBadge">0</span>
+              </button>
               <button class="sc-tab" data-dock="logs" role="tab">
                 <i data-lucide="terminal" class="icon icon-sm"></i>
                 <span>Logs</span>
@@ -302,6 +307,11 @@
             <!-- Tab: Validation -->
             <div class="dock-panel" id="dock-validation">
               <div id="validationList" class="validation-list"></div>
+            </div>
+
+            <!-- Tab: Pages & Audit (Type Badges, Scores, Manual Override & Diff) -->
+            <div class="dock-panel" id="dock-pages">
+              <div id="pagesAuditPanel" class="pages-audit-panel"></div>
             </div>
 
             <!-- Tab: Logs -->

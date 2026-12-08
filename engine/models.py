@@ -181,9 +181,28 @@ class ValidationCheck(BaseModel):
     message: str
 
 
+class MissingField(BaseModel):
+    field: str
+    schema_type: str
+    severity: str = "recommended"  # required | recommended
+    reason: str
+
+
+class ClassificationResult(BaseModel):
+    page_type: str
+    canonical_type: str
+    tab_title: str
+    confidence: float = Field(ge=0.0, le=1.0)
+    reasons: List[str] = Field(default_factory=list)
+    method: str = "deterministic"  # deterministic | llm | override
+
+
 class PageSchemaResult(BaseModel):
     tab_title: str
     page_type: str
+    canonical_type: str = ""
+    confidence: float = 1.0
+    classification_reasons: List[str] = Field(default_factory=list)
     canonical_url: str
     redirected_from: Optional[str] = None
     title: str
@@ -192,6 +211,9 @@ class PageSchemaResult(BaseModel):
     script_html: str
     score: int
     checks: List[ValidationCheck]
+    needs_input: List[MissingField] = Field(default_factory=list)
+    fixes: List[str] = Field(default_factory=list)
+    enriched_fields: Dict[str, Any] = Field(default_factory=dict)
     existing_types: List[str] = Field(default_factory=list)
     generated_types: List[str] = Field(default_factory=list)
     existing_jsonld: List[Dict[str, Any]] = Field(default_factory=list)

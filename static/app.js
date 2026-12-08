@@ -1028,17 +1028,67 @@ async function handleGenerate(isRefine) {
   const statusEl = el("promptStreamStatus");
 
   if (mode === "web" || (mode === "auto" && looksLikeUrl)) {
-    statusEl.textContent = "Crawling site via /api/analyze...";
+    statusEl.textContent = "Starting background crawl job...";
     el("canvasPane")?.classList.add("scanning");
-    addLog(`POST /api/analyze (${raw.split(/\n/).length} input line(s))`);
+    addLog(`POST /api/crawl (${raw.split(/\n/).length} input line(s))`);
     try {
-      const res = await fetch("/api/analyze", {
+      const startRes = await fetch("/api/crawl", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ urls_text: raw, entity_type: "auto", max_pages: 8 }),
+        body: JSON.stringify({ urls_text: raw, entity_type: "auto", max_pages: 12 }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || "Crawl failed");
+      const startData = await startRes.json();
+      if (!startRes.ok) throw new Error(startData.detail || "Failed to start crawl job");
+
+      const jobId = startData.job_id;
+      state.activeJobId = jobId;
+      statusEl.textContent = `Job ${jobId} queued...`;
+
+      const data = await new Promise((resolve, reject) => {
+        let settled = false;
+        const pollJob = async () => {
+          if (settled) return;
+          try {
+            const jr = await fetch(`/api/jobs/${jobId}`);
+            const jd = await jr.json();
+            statusEl.textContent = `Crawling (${jd.progress_pct || 0}%) • ${jd.crawled || 0} pages`;
+            if (jd.status === "completed" && jd.analysis) {
+              settled = true;
+              resolve(jd.analysis);
+            } else if (jd.status === "failed") {
+              settled = true;
+              reject(new Error(jd.error || "Crawl job failed"));
+            } else {
+              setTimeout(pollJob, 400);
+            }
+          } catch (e) {
+            settled = true;
+            reject(e);
+          }
+        };
+
+        if (typeof EventSource !== "undefined") {
+          const es = new EventSource(`/api/jobs/${jobId}/stream`);
+          es.onmessage = async (ev) => {
+            try {
+              const snap = JSON.parse(ev.data);
+              statusEl.textContent = `Crawling (${snap.progress_pct || 0}%) • ${snap.crawled || 0} pages`;
+              if (snap.status === "completed" || snap.status === "failed") {
+                es.close();
+                await pollJob();
+              }
+            } catch {
+              // ignore malformed chunk
+            }
+          };
+          es.onerror = () => {
+            es.close();
+            pollJob();
+          };
+        } else {
+          pollJob();
+        }
+      });
 
       state.webAnalysis = data;
       state.webSchema = webAnalysisToDiagramSchema(data);
@@ -1049,7 +1099,7 @@ async function handleGenerate(isRefine) {
       statusEl.textContent = `Done • ${data.pages.length} pages (${data.average_score}/100)`;
       renderAll();
       fitCanvas();
-      switchDockTab("jsonschema");
+      switchDockTab("pages");
       addLog(`Crawled ${data.profile.site_name}: ${data.pages.length} pages, ${data.total_nodes} @graph nodes`);
       showToast(`Loaded ${data.profile.site_name} (${data.pages.length} pages)`);
     } catch (err) {
@@ -1153,7 +1203,170 @@ function renderDockOutputs() {
     });
   });
 
+  renderPagesAuditTab();
   renderLogs();
+}
+
+const CANONICAL_TYPES_UI = [
+  "Home", "About", "Service", "Product", "Article", "FAQ",
+  "Contact", "Location", "Hotel", "Room", "Event", "Category", "Person",
+];
+
+function renderPagesAuditTab() {
+  const panel = el("pagesAuditPanel");
+  const badge = el("pagesCountBadge");
+  if (!panel || !badge) return;
+
+  const analysis = state.webAnalysis;
+  if (!analysis || !Array.isArray(analysis.pages) || !analysis.pages.length) {
+    badge.textContent = "0";
+    panel.innerHTML = `<div style="color:var(--text-muted);font-size:12px;">Crawl a website URL in <strong>AI Prompt</strong> to view detected page types, confidence scores, missing fields, and manual overrides.</div>`;
+    return;
+  }
+
+  badge.textContent = String(analysis.pages.length);
+  const totalMissing = analysis.pages.reduce((acc, p) => acc + (p.needs_input?.length || 0), 0);
+
+  panel.innerHTML = `
+    <div class="audit-kpi-bar">
+      <span class="sc-badge sc-badge-accent">Avg Score: ${analysis.average_score}/100</span>
+      <span class="sc-badge">${analysis.pages.length} Pages</span>
+      <span class="sc-badge">${analysis.total_nodes} @graph Nodes</span>
+      <span class="sc-badge">${totalMissing} Needs Input</span>
+    </div>
+    <table class="audit-table">
+      <thead>
+        <tr>
+          <th>Page / URL</th>
+          <th>Detected Type</th>
+          <th>Confidence</th>
+          <th>Score</th>
+          <th>Needs Input</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${analysis.pages.map((pg, idx) => {
+          const curType = pg.canonical_type || "Service";
+          const confPct = Math.round((pg.confidence ?? 1) * 100);
+          return `
+            <tr>
+              <td>
+                <div><strong>${escapeHtml(pg.tab_title)}</strong></div>
+                <div class="mono" style="font-size:10px;color:var(--text-muted);">${escapeHtml(pg.canonical_url)}</div>
+              </td>
+              <td>
+                <select class="sc-select override-select" data-override-idx="${idx}">
+                  ${CANONICAL_TYPES_UI.map((t) => `<option value="${t}" ${t === curType ? "selected" : ""}>${t}</option>`).join("")}
+                </select>
+              </td>
+              <td class="mono">${confPct}%</td>
+              <td><span class="sc-badge ${pg.score >= 85 ? "sc-badge-accent" : ""}">${pg.score}/100</span></td>
+              <td class="mono">${pg.needs_input?.length || 0}</td>
+              <td style="display:flex;gap:4px;">
+                <button type="button" class="sc-btn sc-btn-sm" data-markup-diff="${idx}">Markup Diff</button>
+                <button type="button" class="sc-btn sc-btn-sm" data-field-edit="${idx}">Edit Fields</button>
+              </td>
+            </tr>
+          `;
+        }).join("")}
+      </tbody>
+    </table>
+  `;
+
+  panel.querySelectorAll("[data-override-idx]").forEach((sel) => {
+    sel.addEventListener("change", async () => {
+      const idx = parseInt(sel.dataset.overrideIdx, 10);
+      const pg = analysis.pages[idx];
+      await applyPageOverride({ canonical_url: pg.canonical_url, canonical_type: sel.value });
+    });
+  });
+
+  panel.querySelectorAll("[data-markup-diff]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const idx = parseInt(btn.dataset.markupDiff, 10);
+      const pg = analysis.pages[idx];
+      openMarkupDiffDialog(pg);
+    });
+  });
+
+  panel.querySelectorAll("[data-field-edit]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const idx = parseInt(btn.dataset.fieldEdit, 10);
+      openFieldOverrideDialog(analysis.pages[idx]);
+    });
+  });
+}
+
+async function applyPageOverride(payload) {
+  try {
+    const res = await fetch("/api/pages/override", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...payload,
+        job_id: state.activeJobId || null,
+        analysis: state.webAnalysis,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Override failed");
+    state.webAnalysis = data.analysis;
+    state.webSchema = webAnalysisToDiagramSchema(data.analysis);
+    if (state.activeProject === "web") {
+      state.schema = JSON.parse(JSON.stringify(state.webSchema));
+    }
+    renderAll();
+    showToast(`Updated ${data.page.tab_title} (${data.page.score}/100)`);
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+function openMarkupDiffDialog(pg) {
+  el("dialogTitle").textContent = `Markup Diff — ${pg.tab_title}`;
+  const existingStr = pg.existing_jsonld?.length
+    ? JSON.stringify(pg.existing_jsonld, null, 2)
+    : "// No existing JSON-LD detected on crawled page";
+  const generatedStr = JSON.stringify(pg.schema_obj, null, 2);
+  el("exportDialogBody").innerHTML = `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+      <div>
+        <div class="section-label">Existing Page Markup</div>
+        <pre class="mono" style="max-height:300px;overflow:auto;padding:10px;background:var(--bg-code);border:1px solid var(--border-hairline);border-radius:6px;font-size:11px;">${escapeHtml(existingStr)}</pre>
+      </div>
+      <div>
+        <div class="section-label">Generated @graph Markup</div>
+        <pre class="mono" style="max-height:300px;overflow:auto;padding:10px;background:var(--bg-code);border:1px solid var(--border-hairline);border-radius:6px;font-size:11px;">${escapeHtml(generatedStr)}</pre>
+      </div>
+    </div>
+  `;
+  el("exportBackdrop").classList.remove("hidden");
+}
+
+function openFieldOverrideDialog(pg) {
+  el("dialogTitle").textContent = `Override Fields — ${pg.tab_title}`;
+  el("exportDialogBody").innerHTML = `
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      <label class="field-lbl">Page Title / H1</label>
+      <input id="ovrTitle" class="sc-input" value="${escapeHtml(pg.title || "")}" />
+      <label class="field-lbl">Meta Description</label>
+      <textarea id="ovrDesc" class="sc-textarea" rows="3">${escapeHtml(pg.meta_description || "")}</textarea>
+      <label class="field-lbl">Phone (optional)</label>
+      <input id="ovrPhone" class="sc-input" value="${escapeHtml(state.webAnalysis?.profile?.telephone || "")}" />
+      <button id="saveFieldOvrBtn" class="sc-btn sc-btn-primary" type="button">Apply &amp; Re-Score</button>
+    </div>
+  `;
+  el("exportBackdrop").classList.remove("hidden");
+  el("saveFieldOvrBtn").addEventListener("click", async () => {
+    await applyPageOverride({
+      canonical_url: pg.canonical_url,
+      title: el("ovrTitle").value,
+      meta_description: el("ovrDesc").value,
+      telephone: el("ovrPhone").value || null,
+    });
+    el("exportBackdrop").classList.add("hidden");
+  });
 }
 
 function renderLogs() {
@@ -1258,6 +1471,8 @@ async function openExportDialog() {
       <button id="expPrismaBtn" class="sc-btn" type="button">Download Prisma (.prisma)</button>
       <button id="expJsonBtn" class="sc-btn" type="button">Download JSON Schema (.json)</button>
       <button id="expMdBtn" class="sc-btn" type="button" ${hasWeb ? "" : "disabled"}>Markdown Deck (.md)</button>
+      <button id="expCsvBtn" class="sc-btn" type="button" ${hasWeb ? "" : "disabled"}>CSV Audit (.csv)</button>
+      <button id="expBundleBtn" class="sc-btn" type="button" ${hasWeb ? "" : "disabled"}>Site @graph Bundle (.json)</button>
     </div>
     <div style="border-top:1px solid var(--border-hairline);padding-top:12px;display:flex;flex-direction:column;gap:8px;">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
@@ -1298,6 +1513,24 @@ async function openExportDialog() {
       body: JSON.stringify({ analysis: state.webAnalysis }),
     });
     downloadFile(`${state.schema.name}-schema.md`, await res.text(), "text/markdown");
+  });
+
+  el("expCsvBtn")?.addEventListener("click", async () => {
+    const res = await fetch("/api/export", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ analysis: state.webAnalysis, format: "csv" }),
+    });
+    downloadFile(`${state.schema.name}-audit.csv`, await res.text(), "text/csv");
+  });
+
+  el("expBundleBtn")?.addEventListener("click", async () => {
+    const res = await fetch("/api/export", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ analysis: state.webAnalysis, format: "json" }),
+    });
+    downloadFile(`${state.schema.name}-site-bundle.json`, await res.text(), "application/json");
   });
 
   el("expHtmlBtn")?.addEventListener("click", async () => {

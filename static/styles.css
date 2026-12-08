@@ -899,3 +899,43 @@
   0%, 100% { transform: scaleY(0.38); opacity: 0.6; }
   50% { transform: scaleY(1); opacity: 1; }
 }
+
+/* Pages & Audit Dock Table */
+.pages-audit-panel {
+  padding: var(--sp-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.audit-kpi-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: center;
+}
+.audit-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-xs);
+}
+.audit-table th, .audit-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border-hairline);
+  text-align: left;
+  vertical-align: middle;
+}
+.audit-table th {
+  color: var(--text-muted);
+  font-weight: 600;
+  text-transform: uppercase;
+  font-size: 10px;
+  letter-spacing: 0.05em;
+}
+.audit-table tr:hover td {
+  background: var(--bg-hover);
+}
+.override-select {
+  height: 24px;
+  font-size: 11px;
+  min-width: 106px;
+}

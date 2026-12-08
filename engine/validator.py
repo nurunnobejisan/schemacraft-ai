@@ -1,8 +1,37 @@
-"""JSON-LD validator, Schema.org completeness scorer, and graph topology extractor."""
+"""JSON-LD validator, Schema.org completeness scorer, content-match auditor, and graph topology extractor."""
+
+from __future__ import annotations
 
 import json
-from typing import Any, Dict, List, Set, Tuple
-from .models import ValidationCheck
+from typing import Any, Dict, List, Optional, Set, Tuple
+
+from .models import PageData, PageSchemaResult, ValidationCheck
+
+REQUIRED_FIELDS_BY_TYPE: Dict[str, Tuple[str, ...]] = {
+    "Organization": ("name", "url"),
+    "WebSite": ("name", "url"),
+    "WebPage": ("name", "url"),
+    "CollectionPage": ("name", "url"),
+    "AboutPage": ("name", "url"),
+    "ContactPage": ("name", "url"),
+    "ItemPage": ("name", "url"),
+    "ProfilePage": ("name", "url"),
+    "BreadcrumbList": ("itemListElement",),
+    "FAQPage": ("mainEntity",),
+    "Product": ("name",),
+    "Offer": ("price", "priceCurrency"),
+    "Article": ("headline",),
+    "Service": ("name",),
+    "Event": ("name",),
+    "Hotel": ("name", "url"),
+    "LocalBusiness": ("name", "url"),
+    "HotelRoom": ("name",),
+    "Suite": ("name",),
+    "Person": ("name",),
+    "Place": ("name",),
+}
+
+SINGLETON_TYPES: Set[str] = {"WebSite", "WebPage", "CollectionPage", "AboutPage", "ContactPage"}
 
 
 def _collect_defined_ids(obj: Any, defined: Set[str]) -> None:
@@ -39,7 +68,7 @@ def _node_label(node: Dict[str, Any], index: int) -> str:
     t = node.get("@type", "Thing")
     if isinstance(t, list):
         t = " / ".join(t)
-    name = node.get("name") or ""
+    name = node.get("name") or node.get("headline") or ""
     if not name and t == "BreadcrumbList":
         name = f"{len(node.get('itemListElement', []))} items"
     elif not name and t == "FAQPage":
@@ -77,7 +106,7 @@ def extract_graph_topology(schema_obj: Dict[str, Any]) -> Tuple[List[Dict[str, A
             "type": ptype,
             "types": node.get("@type") if isinstance(node.get("@type"), list) else [ptype],
             "label": _node_label(node, i),
-            "name": node.get("name", ""),
+            "name": node.get("name", node.get("headline", "")),
             "url": node.get("url", ""),
             "data": node,
         })
@@ -88,7 +117,6 @@ def extract_graph_topology(schema_obj: Dict[str, Any]) -> Tuple[List[Dict[str, A
         src = node.get("@id") or f"_:node-{i}"
         _collect_id_refs(node, src, edges)
 
-    # Deduplicate edges and keep only edges pointing to known nodes
     seen_edges: Set[Tuple[str, str, str]] = set()
     clean_edges: List[Dict[str, str]] = []
     for e in edges:
@@ -101,8 +129,12 @@ def extract_graph_topology(schema_obj: Dict[str, Any]) -> Tuple[List[Dict[str, A
     return nodes, clean_edges
 
 
-def validate_schema(schema_obj: Dict[str, Any]) -> Tuple[int, List[ValidationCheck]]:
-    """Validate JSON-LD structure, @id integrity, and Schema.org richness."""
+def validate_schema(
+    schema_obj: Dict[str, Any],
+    *,
+    page: Optional[PageData] = None,
+) -> Tuple[int, List[ValidationCheck]]:
+    """Validate JSON-LD syntax, required fields, @id integrity, duplicates, canonical URL, and visible text match."""
     checks: List[ValidationCheck] = []
     score = 0
 
@@ -114,15 +146,15 @@ def validate_schema(schema_obj: Dict[str, Any]) -> Tuple[int, List[ValidationChe
             name="Valid JSON Syntax",
             passed=True,
             severity="pass",
-            message="Valid JSON-LD syntax with zero smart quotes or trailing commas."
+            message="Valid JSON-LD syntax with zero smart quotes or trailing commas.",
         ))
-        score += 20
+        score += 15
     except Exception as exc:
         checks.append(ValidationCheck(
             name="Valid JSON Syntax",
             passed=False,
             severity="error",
-            message=f"JSON serialization error: {exc}"
+            message=f"JSON serialization error: {exc}",
         ))
         return 0, checks
 
@@ -134,7 +166,7 @@ def validate_schema(schema_obj: Dict[str, Any]) -> Tuple[int, List[ValidationChe
             name="Schema.org @graph Architecture",
             passed=True,
             severity="pass",
-            message=f"Uses https://schema.org @context with {len(graph)} linked @graph entities."
+            message=f"Uses https://schema.org @context with {len(graph)} linked @graph entities.",
         ))
         score += 15
     else:
@@ -142,13 +174,22 @@ def validate_schema(schema_obj: Dict[str, Any]) -> Tuple[int, List[ValidationChe
             name="Schema.org @graph Architecture",
             passed=False,
             severity="warn",
-            message="Expected @context 'https://schema.org' and multi-node @graph array."
+            message="Expected @context 'https://schema.org' and multi-node @graph array.",
         ))
         graph = [schema_obj] if not isinstance(graph, list) else graph
 
-    # 3. @id uniqueness and reference integrity
+    # 3. @id uniqueness, singleton duplicates, and reference integrity
     top_ids = [n["@id"] for n in graph if isinstance(n, dict) and "@id" in n]
     dup_ok = len(top_ids) == len(set(top_ids))
+
+    singleton_counts: Dict[str, int] = {}
+    for n in graph:
+        if isinstance(n, dict):
+            pt = _primary_type(n)
+            if pt in SINGLETON_TYPES:
+                singleton_counts[pt] = singleton_counts.get(pt, 0) + 1
+    dup_singletons = [t for t, c in singleton_counts.items() if c > 1]
+
     defined_ids: Set[str] = set()
     _collect_defined_ids(graph, defined_ids)
     edges_raw: List[Dict[str, str]] = []
@@ -156,28 +197,56 @@ def validate_schema(schema_obj: Dict[str, Any]) -> Tuple[int, List[ValidationChe
         if isinstance(n, dict):
             _collect_id_refs(n, n.get("@id", f"_:{i}"), edges_raw)
     dangling = [e["target"] for e in edges_raw if e["target"] not in defined_ids]
-    if dup_ok and not dangling:
+    if dup_ok and not dangling and not dup_singletons:
         checks.append(ValidationCheck(
             name="@id Cross-Reference Integrity",
             passed=True,
             severity="pass",
-            message=f"All {len(defined_ids)} @id nodes are unique and every internal @id reference resolves."
+            message=f"All {len(defined_ids)} @id nodes are unique and every internal @id reference resolves.",
         ))
         score += 20
     else:
         msg_parts = []
         if not dup_ok:
             msg_parts.append("Duplicate @id detected")
+        if dup_singletons:
+            msg_parts.append(f"Duplicate singleton types: {', '.join(dup_singletons)}")
         if dangling:
             msg_parts.append(f"Unresolved @id refs: {', '.join(dangling[:3])}")
         checks.append(ValidationCheck(
             name="@id Cross-Reference Integrity",
             passed=False,
             severity="error",
-            message="; ".join(msg_parts)
+            message="; ".join(msg_parts),
         ))
 
-    # 4. Core WebSite + WebPage/CollectionPage + BreadcrumbList
+    # 4. Required fields per Schema.org @type
+    missing_req: List[str] = []
+    for n in graph:
+        if not isinstance(n, dict):
+            continue
+        pt = _primary_type(n)
+        for req_key in REQUIRED_FIELDS_BY_TYPE.get(pt, ()):
+            val = n.get(req_key)
+            if val is None or val == "" or val == []:
+                missing_req.append(f"{pt}.{req_key}")
+    if not missing_req:
+        checks.append(ValidationCheck(
+            name="Required Fields Per Type",
+            passed=True,
+            severity="pass",
+            message="All Schema.org nodes contain required properties for their @type.",
+        ))
+        score += 15
+    else:
+        checks.append(ValidationCheck(
+            name="Required Fields Per Type",
+            passed=False,
+            severity="error",
+            message=f"Missing required properties: {', '.join(missing_req[:5])}",
+        ))
+
+    # 5. WebSite, WebPage & BreadcrumbList hierarchy
     types_present: Set[str] = set()
     for n in graph:
         if isinstance(n, dict):
@@ -187,79 +256,135 @@ def validate_schema(schema_obj: Dict[str, Any]) -> Tuple[int, List[ValidationChe
             elif t:
                 types_present.add(t)
 
-    has_web = "WebSite" in types_present and bool({"WebPage", "CollectionPage", "AboutPage"} & types_present)
+    has_web = "WebSite" in types_present and bool(
+        {"WebPage", "CollectionPage", "AboutPage", "ContactPage", "ItemPage", "ProfilePage"} & types_present
+    )
     has_bc = "BreadcrumbList" in types_present
     if has_web and has_bc:
         checks.append(ValidationCheck(
             name="WebSite, WebPage & BreadcrumbList",
             passed=True,
             severity="pass",
-            message="Complete page hierarchy (WebSite -> WebPage/CollectionPage -> BreadcrumbList)."
+            message="Complete page hierarchy (WebSite -> WebPage -> BreadcrumbList).",
         ))
-        score += 15
+        score += 10
     else:
         checks.append(ValidationCheck(
             name="WebSite, WebPage & BreadcrumbList",
             passed=False,
             severity="warn",
-            message="Missing WebSite, WebPage/CollectionPage, or BreadcrumbList."
+            message="Missing WebSite, WebPage variant, or BreadcrumbList.",
         ))
 
-    # 5. Primary Business Entity richness (Hotel / Restaurant / LocalBusiness)
-    biz_nodes = [
-        n for n in graph
-        if isinstance(n, dict) and (
-            {"Hotel", "Restaurant", "BarOrPub", "LocalBusiness", "LodgingBusiness"}
-            & set(n.get("@type") if isinstance(n.get("@type"), list) else [n.get("@type")])
-        )
-    ]
-    if biz_nodes:
-        biz = biz_nodes[0]
-        populated = sum(1 for k in ("name", "url", "address", "telephone", "image", "description") if biz.get(k))
-        if populated >= 5:
+    # 6. Canonical URL consistency & visible content match
+    if page is not None:
+        wp_nodes = [
+            n for n in graph
+            if isinstance(n, dict) and _primary_type(n) in ("WebPage", "CollectionPage", "AboutPage", "ContactPage", "ItemPage", "ProfilePage")
+        ]
+        wp_url = str(wp_nodes[0].get("url", "")).rstrip("/") if wp_nodes else ""
+        canon_ok = (not wp_nodes) or (wp_url == page.canonical_url.rstrip("/"))
+        if canon_ok:
             checks.append(ValidationCheck(
-                name="Primary Entity NAP & Media",
+                name="Canonical URL Consistency",
                 passed=True,
                 severity="pass",
-                message=f"Primary entity '{biz.get('name', '')}' includes {populated}/6 core NAP & media fields."
+                message="WebPage.url matches the extracted canonical URL.",
             ))
-            score += 15
+            score += 10
         else:
             checks.append(ValidationCheck(
-                name="Primary Entity NAP & Media",
+                name="Canonical URL Consistency",
                 passed=False,
-                severity="warn",
-                message=f"Primary entity only has {populated}/6 core fields (name, url, address, telephone, image, description)."
+                severity="error",
+                message=f"WebPage.url ({wp_url}) does not match canonical URL ({page.canonical_url}).",
             ))
-            score += 8
-    else:
-        checks.append(ValidationCheck(
-            name="Primary Entity NAP & Media",
-            passed=False,
-            severity="warn",
-            message="No Hotel/Restaurant/LocalBusiness node found."
-        ))
 
-    # 6. Page-specific Rich Results entities
+        # Visible text match (prevents hallucinated schema entities)
+        corpus = " ".join([page.title, page.h1, page.meta_description, page.visible_text]).lower()
+        if corpus.strip():
+            mismatches: List[str] = []
+            for n in graph:
+                if not isinstance(n, dict):
+                    continue
+                pt = _primary_type(n)
+                if pt in ("Product", "Article", "Event", "Service", "Person"):
+                    cand_name = str(n.get("name") or n.get("headline") or "").strip()
+                    if cand_name and len(cand_name) > 4:
+                        tokens = [tok for tok in cand_name.lower().split() if len(tok) > 3]
+                        if tokens and not any(tok in corpus for tok in tokens):
+                            mismatches.append(f"{pt}:{cand_name[:30]}")
+            if not mismatches:
+                checks.append(ValidationCheck(
+                    name="Visible Content Match",
+                    passed=True,
+                    severity="pass",
+                    message="Generated entity names align with crawled page content.",
+                ))
+                score += 5
+            else:
+                checks.append(ValidationCheck(
+                    name="Visible Content Match",
+                    passed=False,
+                    severity="warn",
+                    message=f"Entity text not matched in visible page copy: {', '.join(mismatches[:3])}",
+                ))
+        else:
+            score += 5
+    else:
+        score += 15
+
+    # 7. Primary Entity / Rich Entities bonus
     rich_types = types_present & {
-        "FAQPage", "EventVenue", "ImageGallery", "ItemList",
-        "HotelRoom", "Suite", "Offer", "TouristAttraction", "Menu", "Event"
+        "FAQPage", "EventVenue", "ImageGallery", "ItemList", "Product",
+        "Article", "Service", "HotelRoom", "Suite", "Offer", "TouristAttraction",
+        "Event", "Person", "Place", "Hotel", "LocalBusiness", "Organization",
     }
     if rich_types:
         checks.append(ValidationCheck(
-            name="Page-Specific Rich Schema Entities",
+            name="Rich Schema Entities",
             passed=True,
             severity="pass",
-            message=f"Includes domain-specific entities: {', '.join(sorted(rich_types))}."
-        ))
-        score += 15
-    else:
-        checks.append(ValidationCheck(
-            name="Page-Specific Rich Schema Entities",
-            passed=True,
-            severity="info",
-            message="Standard page entities included; add FAQs, rooms, offers, or venues if present on page."
+            message=f"Includes structured entities: {', '.join(sorted(rich_types)[:6])}.",
         ))
         score += 10
 
-    return min(score, 100), checks
+    return min(100, score), checks
+
+
+def build_fix_suggestions(checks: List[ValidationCheck]) -> List[str]:
+    """Generate human-readable remediation steps for failed/warning validation checks."""
+    fixes: List[str] = []
+    for c in checks:
+        if not c.passed:
+            fixes.append(f"[{c.severity.upper()}] {c.name}: {c.message}")
+    return fixes
+
+
+def validate_site_report(pages: List[PageSchemaResult]) -> Dict[str, Any]:
+    """Aggregate per-page validation scores, errors, warnings, and fixes across a full site."""
+    errors: List[Dict[str, str]] = []
+    warnings: List[Dict[str, str]] = []
+    all_fixes: List[str] = []
+
+    for pg in pages:
+        for chk in pg.checks:
+            if not chk.passed:
+                entry = {"url": pg.canonical_url, "check": chk.name, "message": chk.message}
+                if chk.severity == "error":
+                    errors.append(entry)
+                else:
+                    warnings.append(entry)
+        for fx in pg.fixes:
+            all_fixes.append(f"{pg.tab_title}: {fx}")
+
+    avg_score = round(sum(p.score for p in pages) / len(pages)) if pages else 0
+    return {
+        "pages_count": len(pages),
+        "average_score": avg_score,
+        "error_count": len(errors),
+        "warning_count": len(warnings),
+        "errors": errors,
+        "warnings": warnings,
+        "fixes": all_fixes,
+    }

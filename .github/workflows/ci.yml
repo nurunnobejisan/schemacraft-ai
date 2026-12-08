@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pytest
+
+      - name: Run pytest suite
+        run: pytest -v
+
+      - name: Compile-check Python sources
+        run: python -m compileall -q app.py engine tests
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Verify frontend JavaScript syntax
+        run: |
+          node --check static/landing.js
+          python -c "import shutil, subprocess, tempfile, os; d=tempfile.mkdtemp(); p=os.path.join(d,'app.mjs'); shutil.copy('static/app.js',p); subprocess.run(['node','--check',p], check=True)"
