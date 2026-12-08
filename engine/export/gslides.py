@@ -12,6 +12,7 @@ from typing import Any, Dict, List, Optional
 
 from ..models import SiteAnalysisResult
 from .cards import (
+    assign_unique_slide_names,
     render_rich_results_card_png,
     render_schema_validator_card_png,
     summarize_before_after,
@@ -134,11 +135,11 @@ def export_to_google_slides(
 
     tab_by_title = {t["title"].lower(): t["url"] for t in (doc_tabs or []) if t.get("title") and t.get("url")}
 
+    slide_names = assign_unique_slide_names(analysis.pages)
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp = Path(tmpdir)
-        for idx, page in enumerate(analysis.pages):
-            summary = summarize_before_after(page)
-            base_name = summary["slide_base_name"]
+        for idx, (page, base_name) in enumerate(zip(analysis.pages, slide_names)):
+            summary = summarize_before_after(page, slide_name=base_name)
             after_link = tab_by_title.get((page.tab_title or "").lower()) or doc_url or page.canonical_url
 
             b_rrt = render_rich_results_card_png(summary["before_audit"], tmp / f"s{idx}_br.png")
@@ -146,19 +147,13 @@ def export_to_google_slides(
                 summary["before_payload"],
                 page.canonical_url,
                 tmp / f"s{idx}_bv.png",
-                errors=int(summary["before_audit"].get("error_count", 0)),
-                warnings=int(summary["before_audit"].get("warning_count", 0)),
             )
 
-            a_err = sum(1 for c in page.checks if not c.passed and c.severity == "error")
-            a_warn = sum(1 for c in page.checks if not c.passed and c.severity != "error")
             a_rrt = render_rich_results_card_png(summary["after_audit"], tmp / f"s{idx}_ar.png")
             a_val = render_schema_validator_card_png(
                 page.schema_obj,
                 page.canonical_url,
                 tmp / f"s{idx}_av.png",
-                errors=a_err,
-                warnings=a_warn,
             )
 
             for phase, body_txt, href, rrt_png, val_png in [

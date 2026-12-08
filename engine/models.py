@@ -111,7 +111,7 @@ class CrawlError(BaseModel):
 class SiteProfile(BaseModel):
     base_url: str
     site_name: str = ""
-    entity_type: str = "Hotel"  # Hotel | Restaurant | LocalBusiness
+    entity_type: str = "LocalBusiness"  # Hotel | Restaurant | Store | OnlineStore | LocalBusiness
     description: str = ""
     logo: str = ""
     hero_images: List[str] = Field(default_factory=list)

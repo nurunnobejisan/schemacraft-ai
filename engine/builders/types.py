@@ -6,6 +6,7 @@ import re
 from typing import Any, Callable, Dict, List, Tuple
 
 from ..models import MissingField, PageData, SiteProfile
+from .site import site_entity_id
 
 
 def _slug_id(text: str) -> str:
@@ -64,7 +65,7 @@ def build_webpage_node(
         "url": url,
         "name": page.title or page.h1 or page.tab_title or url,
         "isPartOf": {"@id": f"{base}#website"},
-        "about": {"@id": f"{base}#hotel"},
+        "about": {"@id": site_entity_id(profile)},
         "breadcrumb": {"@id": f"{url}#breadcrumb"},
         "inLanguage": page.in_language or "en-US",
     }
@@ -80,7 +81,7 @@ def build_webpage_node(
 
 
 def _build_home(profile: SiteProfile, page: PageData) -> Tuple[List[Dict[str, Any]], List[MissingField], str, str]:
-    return [], [], "WebPage", f"{profile.base_url}#hotel"
+    return [], [], "WebPage", site_entity_id(profile)
 
 
 def _build_about(profile: SiteProfile, page: PageData) -> Tuple[List[Dict[str, Any]], List[MissingField], str, str]:
@@ -103,7 +104,7 @@ def _build_contact(profile: SiteProfile, page: PageData) -> Tuple[List[Dict[str,
             severity="recommended",
             reason="Contact page has no email address in mailto: links.",
         ))
-    return [], missing, "ContactPage", f"{profile.base_url}#hotel"
+    return [], missing, "ContactPage", site_entity_id(profile)
 
 
 def _build_faq(profile: SiteProfile, page: PageData) -> Tuple[List[Dict[str, Any]], List[MissingField], str, str]:
@@ -116,7 +117,7 @@ def _build_faq(profile: SiteProfile, page: PageData) -> Tuple[List[Dict[str, Any
             severity="required",
             reason="No question/answer pairs detected on FAQ page.",
         ))
-        return [], missing, "WebPage", f"{profile.base_url}#hotel"
+        return [], missing, "WebPage", site_entity_id(profile)
 
     faq_id = f"{url}#faq"
     node = {
@@ -336,7 +337,7 @@ def _build_location(profile: SiteProfile, page: PageData) -> Tuple[List[Dict[str
 
 
 def _build_hotel(profile: SiteProfile, page: PageData) -> Tuple[List[Dict[str, Any]], List[MissingField], str, str]:
-    return [], [], "WebPage", f"{profile.base_url}#hotel"
+    return [], [], "WebPage", site_entity_id(profile)
 
 
 def _build_room(profile: SiteProfile, page: PageData) -> Tuple[List[Dict[str, Any]], List[MissingField], str, str]:
@@ -349,7 +350,7 @@ def _build_room(profile: SiteProfile, page: PageData) -> Tuple[List[Dict[str, An
             "@id": room_id,
             "name": page.h1 or page.title or "Guest Room",
             "url": url,
-            "containedInPlace": {"@id": f"{profile.base_url}#hotel"},
+            "containedInPlace": {"@id": site_entity_id(profile)},
         }
         desc = page.meta_description or (page.paragraphs[0] if page.paragraphs else "")
         if desc:
@@ -367,7 +368,7 @@ def _build_room(profile: SiteProfile, page: PageData) -> Tuple[List[Dict[str, An
             "@id": f"{url}#room-{_slug_id(rm.name)}",
             "name": rm.name,
             "description": rm.description,
-            "containedInPlace": {"@id": f"{profile.base_url}#hotel"},
+            "containedInPlace": {"@id": site_entity_id(profile)},
         }
         if rm.bed:
             rnode["bed"] = {"@type": "BedDetails", "typeOfBed": rm.bed}
@@ -399,7 +400,7 @@ def _build_event(profile: SiteProfile, page: PageData) -> Tuple[List[Dict[str, A
                 "@type": "EventVenue",
                 "@id": vid,
                 "name": v.name,
-                "containedInPlace": {"@id": f"{profile.base_url}#hotel"},
+                "containedInPlace": {"@id": site_entity_id(profile)},
             }
             if v.description:
                 vnode["description"] = v.description
@@ -435,7 +436,7 @@ def _build_event(profile: SiteProfile, page: PageData) -> Tuple[List[Dict[str, A
         "name": page.h1 or page.title or "Event",
         "url": url,
         "organizer": {"@id": f"{profile.base_url}#organization"},
-        "location": {"@id": f"{profile.base_url}#hotel"},
+        "location": {"@id": site_entity_id(profile)},
     }
     desc = page.meta_description or (page.paragraphs[0] if page.paragraphs else "")
     if desc:

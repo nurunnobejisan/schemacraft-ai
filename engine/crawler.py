@@ -53,9 +53,19 @@ SKIP_SLUGS = {
     "feed",
     "cart",
     "checkout",
+    "agents.md",
+    "llms.txt",
+    "security.txt",
+    "ads.txt",
+    "humans.txt",
 }
 
 ASSET_EXTENSIONS = (
+    ".md",
+    ".txt",
+    ".yaml",
+    ".yml",
+    ".csv",
     ".pdf",
     ".jpg",
     ".jpeg",
@@ -1241,16 +1251,22 @@ def build_site_profile(base_url: str, pages: List[PageData], raw_home_html: str 
     for p in pages:
         all_nodes.extend(_flatten_graph(p.existing_jsonld))
 
+    explicit_entity = False
     for n in all_nodes:
         ntype = n.get("@type")
         types = ntype if isinstance(ntype, list) else [ntype]
-        if any(t in ("Hotel", "Restaurant", "LodgingBusiness", "LocalBusiness", "Organization") for t in types):
+        if any(t in ("Hotel", "Restaurant", "LodgingBusiness", "LocalBusiness", "Store", "OnlineStore", "Organization") for t in types):
             if not profile.site_name and n.get("name"):
                 profile.site_name = _clean_text(str(n["name"]))
-            if "Restaurant" in types and profile.entity_type == "Hotel":
-                profile.entity_type = "Restaurant"
-            elif "Hotel" in types:
+            if "Hotel" in types or "LodgingBusiness" in types:
                 profile.entity_type = "Hotel"
+                explicit_entity = True
+            elif "Restaurant" in types or "FoodEstablishment" in types:
+                profile.entity_type = "Restaurant"
+                explicit_entity = True
+            elif "Store" in types or "OnlineStore" in types:
+                profile.entity_type = "Store"
+                explicit_entity = True
             if not profile.description and n.get("description"):
                 profile.description = _clean_text(str(n["description"]))
             if not profile.telephone and n.get("telephone"):
@@ -1400,6 +1416,32 @@ def build_site_profile(base_url: str, pages: List[PageData], raw_home_html: str 
     if "pet friendly" in combined_text.lower() or "pet-friendly" in combined_text.lower():
         if not profile.pets_allowed:
             profile.pets_allowed = "Pet friendly (specific policies apply; contact concierge for details)."
+
+    if not explicit_entity:
+        home_signals = f"{base_url} {home.title if home else ''} {profile.site_name}".lower()
+        product_pages = sum(1 for p in pages if p.page_type == "product" or "/products/" in p.canonical_url.lower())
+        room_pages = sum(1 for p in pages if p.page_type in ("rooms", "hotel"))
+        has_hotel_signals = (
+            room_pages > 0
+            or profile.number_of_rooms is not None
+            or bool(profile.checkin_time)
+            or any(k in home_signals for k in ("hotel", "resort", "inn ", "lodging", "boutique hotel"))
+        )
+        has_store_signals = (
+            product_pages >= 1
+            or any(k in home_signals for k in ("store", "shop", "outdoors", "boutique", "collections"))
+            or "add to cart" in combined_text.lower()
+        )
+        has_restaurant_signals = any(k in home_signals for k in ("restaurant", "bistro", "cafe", "pizzeria", "steakhouse"))
+
+        if has_store_signals and not has_hotel_signals:
+            profile.entity_type = "Store"
+        elif has_hotel_signals:
+            profile.entity_type = "Hotel"
+        elif has_restaurant_signals:
+            profile.entity_type = "Restaurant"
+        else:
+            profile.entity_type = "LocalBusiness"
 
     amen_page = next((p for p in pages if p.page_type == "amenities"), None)
     if amen_page:

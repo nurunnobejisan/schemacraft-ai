@@ -123,10 +123,18 @@ GOOGLE_RICH_RESULTS_SPEC: Dict[str, Dict[str, Any]] = {
     "LocalBusiness": {
         "feature": "Local business",
         "status": "active",
-        "schema_types": ["LocalBusiness", "Restaurant", "FoodEstablishment", "Store"],
+        "schema_types": ["LocalBusiness", "Restaurant", "FoodEstablishment"],
         "required": ["name", "address"],
         "recommended": ["telephone", "url", "geo", "openingHoursSpecification", "priceRange", "aggregateRating"],
         "docs_url": "https://developers.google.com/search/docs/appearance/structured-data/local-business",
+    },
+    "OnlineStore": {
+        "feature": "Store / Merchant organization",
+        "status": "active",
+        "schema_types": ["OnlineStore", "Store"],
+        "required": ["name", "url"],
+        "recommended": ["logo", "telephone", "email", "address", "sameAs"],
+        "docs_url": "https://developers.google.com/search/docs/appearance/structured-data/organization",
     },
     "Organization": {
         "feature": "Organization (Brand Knowledge Panel)",

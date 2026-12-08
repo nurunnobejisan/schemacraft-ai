@@ -147,3 +147,33 @@ def test_google_slides_cli_exporter_and_api_endpoints(monkeypatch):
     resp_gs = client.post("/api/export/gslides", json={"analysis": analysis.model_dump()})
     assert resp_gs.status_code == 200
     assert resp_gs.json()["presentation_id"] == "pres-999"
+
+
+def test_ecommerce_store_no_hotel_pollution_and_unique_product_slides():
+    from engine.crawler import build_site_profile, extract_page_data, is_asset_url
+    from engine.export.cards import assign_unique_slide_names
+
+    assert is_asset_url("https://mountainmanoutdoors.com/agents.md") is True
+    assert is_asset_url("https://mountainmanoutdoors.com/llms.txt") is True
+
+    home_html = "<html><head><title>Canoes, Kayaks & More – Mountainmanoutdoors.com Store</title></head><body><h1>Mountainman Store</h1><p>Add to cart kayaks and outdoor gear.</p></body></html>"
+    p1_html = "<html><head><title>Patagonia Men's Down Sweater – Mountainmanoutdoors</title></head><body><h1>Patagonia Men's Down Sweater</h1><p>Price: $279.00 USD · In Stock</p></body></html>"
+    p2_html = "<html><head><title>Yakima EXO GearLocker – Mountainmanoutdoors</title></head><body><h1>Yakima EXO GearLocker</h1><p>Price: $599.00 USD · In Stock</p></body></html>"
+
+    home = extract_page_data(home_html, "https://mountainmanoutdoors.com/", "https://mountainmanoutdoors.com/")
+    p1 = extract_page_data(p1_html, "https://mountainmanoutdoors.com/products/patagonia-down-sweater/", "https://mountainmanoutdoors.com/")
+    p2 = extract_page_data(p2_html, "https://mountainmanoutdoors.com/products/yakima-exo-gearlocker/", "https://mountainmanoutdoors.com/")
+
+    profile = build_site_profile("https://mountainmanoutdoors.com/", [home, p1, p2], raw_home_html=home_html)
+    assert profile.entity_type == "Store"
+
+    res_home = generate_page_schema(profile, home)
+    res_p1 = generate_page_schema(profile, p1)
+    res_p2 = generate_page_schema(profile, p2)
+
+    assert "Hotel" not in res_home.generated_types
+    assert "Store" in res_home.generated_types
+    assert res_home.rich_results_audit["error_count"] == 0
+
+    names = assign_unique_slide_names([res_home, res_p1, res_p2])
+    assert names == ["Home Page", "Patagonia Men's Down Sweater", "Yakima EXO GearLocker"]

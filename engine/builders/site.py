@@ -26,11 +26,16 @@ def build_address_node(profile: SiteProfile) -> Dict[str, Any]:
     return addr
 
 
+def site_entity_id(profile: SiteProfile) -> str:
+    """Return the canonical @id fragment for the root business/organization entity."""
+    return f"{profile.base_url}#hotel" if (profile.entity_type or "") == "Hotel" else f"{profile.base_url}#business"
+
+
 def build_site_entities(profile: SiteProfile) -> Tuple[List[Dict[str, Any]], List[MissingField]]:
-    """Build Organization, WebSite, and LocalBusiness/Hotel nodes once with stable @ids."""
+    """Build Organization, WebSite, and LocalBusiness/Store/Hotel nodes once with stable @ids."""
     base = profile.base_url
     org_id = f"{base}#organization"
-    biz_id = f"{base}#hotel"
+    biz_id = site_entity_id(profile)
     site_id = f"{base}#website"
     missing: List[MissingField] = []
 
