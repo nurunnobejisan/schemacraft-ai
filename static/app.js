@@ -1029,6 +1029,7 @@ async function handleGenerate(isRefine) {
 
   if (mode === "web" || (mode === "auto" && looksLikeUrl)) {
     statusEl.textContent = "Crawling site via /api/analyze...";
+    el("canvasPane")?.classList.add("scanning");
     addLog(`POST /api/analyze (${raw.split(/\n/).length} input line(s))`);
     try {
       const res = await fetch("/api/analyze", {
@@ -1055,6 +1056,8 @@ async function handleGenerate(isRefine) {
       statusEl.textContent = `Error: ${err.message}`;
       addLog(`Crawl error: ${err.message}`);
       showToast(err.message);
+    } finally {
+      el("canvasPane")?.classList.remove("scanning");
     }
     return;
   }

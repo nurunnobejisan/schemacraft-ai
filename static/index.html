@@ -151,8 +151,20 @@
 
           <!-- Top-left canvas status / selection -->
           <div class="canvas-hud-tl">
-            <span class="sc-badge" id="canvasStatsBadge">5 tables • 5 relations</span>
+            <span class="sc-badge sc-badge-accent" id="canvasStatsBadge">5 tables • 5 relations</span>
             <span class="sc-badge hidden" id="multiSelectBadge">0 selected</span>
+          </div>
+
+          <!-- Laser scan sweep (active during website crawl) -->
+          <div class="canvas-scan-beam" id="canvasScanBeam" aria-hidden="true"></div>
+
+          <!-- Bottom-left Live Telemetry Radar HUD -->
+          <div class="studio-telemetry-hud" aria-hidden="true">
+            <img src="/static/assets/radar-sweep.gif" alt="" class="studio-radar-gif" />
+            <div class="studio-hud-info">
+              <span class="mono studio-hud-title">TELEMETRY ACTIVE</span>
+              <span class="studio-eq"><i></i><i></i><i></i><i></i><i></i></span>
+            </div>
           </div>
 
           <!-- Top-right canvas controls -->

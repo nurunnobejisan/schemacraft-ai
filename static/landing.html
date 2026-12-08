@@ -3,25 +3,34 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SchemaCraft AI — Schema Modeling &amp; Structured Data IDE</title>
+  <title>SchemaCraft AI — Animated Schema Modeling &amp; @graph Telemetry Studio</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/tokens.css" />
   <link rel="stylesheet" href="/static/components.css" />
   <link rel="stylesheet" href="/static/landing.css" />
   <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
 </head>
-<body>
+<body class="land-atmosphere">
+  <!-- Interactive Neural Constellation Backdrop -->
+  <canvas id="neuralMeshCanvas" class="neural-mesh-canvas" aria-hidden="true"></canvas>
+  <div class="scroll-neon-bar" id="scrollNeonBar" aria-hidden="true"></div>
+
   <header class="land-header">
     <div class="land-nav">
       <a href="/" class="land-brand">
-        <i data-lucide="database" class="icon"></i>
+        <span class="brand-orb">
+          <i data-lucide="database" class="icon"></i>
+        </span>
         <span>SchemaCraft AI</span>
+        <span class="sc-badge sc-badge-accent pulse-badge">LIVE @GRAPH</span>
       </a>
       <div class="land-nav-links">
-        <a href="#workflow">Workflow</a>
-        <a href="#outputs">Exports</a>
+        <a href="#telemetry">Motion Telemetry</a>
+        <a href="#pipeline">Pipeline</a>
+        <a href="#workflow">Capabilities</a>
+        <a href="#outputs">CLI &amp; Exports</a>
         <a href="https://github.com/nurunnobejisan/schemacraft-ai" target="_blank" rel="noopener noreferrer">GitHub</a>
       </div>
       <div class="land-nav-actions">
@@ -34,17 +43,27 @@
   </header>
 
   <main class="land-main">
+    <!-- HERO SPLIT WITH COMPLEX ANIMATED SHOWCASE -->
     <section class="hero-block">
-      <div class="hero-left">
-        <div class="sc-badge" style="margin-bottom:12px;">v1.1 • Relational + Schema.org @graph</div>
-        <h1>Database &amp; Structured Data Modeling, Without Noise.</h1>
+      <div class="hero-left reveal-up">
+        <div class="hero-pill">
+          <span class="radar-dot"></span>
+          <span class="mono">v2.0 • Cyber-Lime Telemetry • Relational + Schema.org @graph</span>
+        </div>
+        <h1>
+          Database &amp; <span class="gradient-kinetic-text">Schema.org @graph</span><br />
+          Engineered in Motion.
+        </h1>
         <p class="hero-lead">
-          Turn plain-language prompts, JSON definitions, or live website URLs into normalized relational schemas (PostgreSQL, MySQL, SQLite, Prisma, JSON Schema) and validated Schema.org <code>@graph</code> Google Docs.
+          Crawl live websites with <code>robots.txt</code> + sitemap intelligence, synthesize normalized SQL &amp; Prisma ER diagrams, inspect animated <code>@graph</code> topologies, and publish multi-tab Google Docs in one click.
         </p>
 
         <form id="heroQuickForm" class="quick-form">
-          <input id="heroUrlInput" class="sc-input mono" type="text" placeholder="Enter website URL (https://maisonmetier.com/) or open the seeded e-commerce workspace..." />
-          <button class="sc-btn sc-btn-primary" type="submit">Launch</button>
+          <input id="heroUrlInput" class="sc-input mono" type="text" placeholder="Enter website URL (https://maisonmetier.com/) or launch workspace..." />
+          <button class="sc-btn sc-btn-primary" type="submit">
+            <i data-lucide="zap" class="icon icon-sm"></i>
+            <span>Launch</span>
+          </button>
         </form>
 
         <div class="quick-links">
@@ -52,61 +71,229 @@
           <button class="sc-btn sc-btn-sm hero-preset" data-u="https://maisonmetier.com/amenities-experiences/,https://maisonmetier.com/explore/,https://maisonmetier.com/private-events/,https://maisonmetier.com/gallery/" type="button">Crawl Maison Métier</button>
           <button class="sc-btn sc-btn-sm hero-preset" data-u="https://hotelteatro.com/" type="button">Crawl Hotel Teatro</button>
         </div>
+
+        <div class="hero-kpi-strip">
+          <div class="kpi-chip">
+            <span class="kpi-val mono" data-count="13">13</span>
+            <span class="kpi-lbl">Page Classifiers</span>
+          </div>
+          <div class="kpi-chip">
+            <span class="kpi-val mono" data-count="100">100%</span>
+            <span class="kpi-lbl">@id Integrity</span>
+          </div>
+          <div class="kpi-chip">
+            <span class="kpi-val mono">4-Zone</span>
+            <span class="kpi-lbl">Animated IDE</span>
+          </div>
+          <div class="kpi-chip">
+            <span class="kpi-val mono">Multi-Tab</span>
+            <span class="kpi-lbl">Google Docs</span>
+          </div>
+        </div>
       </div>
 
-      <div class="hero-preview">
+      <!-- COMPLEX CYBER TELEMETRY & ANIMATED ER GRAPH DECK -->
+      <div class="hero-preview holo-card reveal-up" style="--delay: 90ms;">
+        <div class="laser-scan-line" aria-hidden="true"></div>
         <div class="preview-chrome">
-          <span class="mono">commerce-core • v1.1 • PostgreSQL</span>
-          <span class="sc-badge sc-badge-accent">5 tables • 5 relations</span>
+          <div class="chrome-left">
+            <span class="chrome-dots"><i></i><i></i><i></i></span>
+            <span class="mono">commerce-core • @graph • live telemetry</span>
+          </div>
+          <div class="chrome-right">
+            <span class="eq-mini" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+            <span class="sc-badge sc-badge-accent">5 tables • 5 relations</span>
+          </div>
         </div>
-        <div class="preview-grid">
-          <div class="mini-tbl">
-            <div class="mini-tbl-h"><span>users</span><span class="sc-badge">5</span></div>
-            <div class="mini-row"><span class="sc-badge sc-badge-solid">PK</span><span class="mono">id</span><span class="type-m">uuid</span></div>
-            <div class="mini-row"><span class="sc-badge">UQ</span><span class="mono">email</span><span class="type-m">varchar(255)</span></div>
-            <div class="mini-row"><span class="mono">phone</span><span class="type-m">varchar(32)</span></div>
+
+        <div class="hero-deck-body">
+          <!-- Left Telemetry HUD Column with GIFs + Concentric SVG Ring -->
+          <div class="deck-hud-col">
+            <div class="hud-radar-card">
+              <div class="hud-ring-wrap">
+                <svg class="concentric-hud" viewBox="0 0 140 140" aria-hidden="true">
+                  <circle cx="70" cy="70" r="62" class="ring-track" />
+                  <circle cx="70" cy="70" r="62" class="ring-arc-lime" />
+                  <circle cx="70" cy="70" r="50" class="ring-arc-cyan" />
+                </svg>
+                <img src="/static/assets/radar-sweep.gif" alt="Live Radar Sweep" class="gif-radar" />
+              </div>
+              <div class="hud-meta">
+                <span class="mono hud-title">CRAWL RADAR</span>
+                <span class="hud-sub">robots.txt + sitemap-first</span>
+              </div>
+            </div>
+
+            <div class="hud-gif-card">
+              <img src="/static/assets/laser-crawl.gif" alt="DOM Laser Scanner" class="gif-banner" />
+              <div class="hud-caption mono">DOM EXTRACTOR • JSON-LD + NAP</div>
+            </div>
           </div>
-          <div class="mini-tbl">
-            <div class="mini-tbl-h"><span>orders</span><span class="sc-badge">6</span></div>
-            <div class="mini-row"><span class="sc-badge sc-badge-solid">PK</span><span class="mono">id</span><span class="type-m">uuid</span></div>
-            <div class="mini-row"><span class="sc-badge sc-badge-accent">FK</span><span class="mono">user_id</span><span class="type-m">uuid</span></div>
-            <div class="mini-row"><span class="mono">total_cents</span><span class="type-m">integer</span></div>
+
+          <!-- Right Animated ER Mini-Grid with Traveling SVG Data Packets -->
+          <div class="preview-grid-wrap">
+            <svg class="hero-svg-wires" viewBox="0 0 400 280" preserveAspectRatio="none" aria-hidden="true">
+              <defs>
+                <linearGradient id="wireGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#a8db22" />
+                  <stop offset="50%" stop-color="#10b981" />
+                  <stop offset="100%" stop-color="#38bdf8" />
+                </linearGradient>
+              </defs>
+              <path id="w1" d="M 95 75 C 190 75, 200 75, 295 75" class="wire-glow" />
+              <path id="w2" d="M 305 110 C 305 145, 95 145, 95 185" class="wire-glow" />
+              <path id="w3" d="M 95 210 C 190 210, 200 210, 295 210" class="wire-glow" />
+              <circle r="4" fill="#a8db22">
+                <animateMotion dur="2.1s" repeatCount="indefinite"><mpath href="#w1" /></animateMotion>
+              </circle>
+              <circle r="4" fill="#38bdf8">
+                <animateMotion dur="2.6s" repeatCount="indefinite"><mpath href="#w2" /></animateMotion>
+              </circle>
+              <circle r="4" fill="#10b981">
+                <animateMotion dur="1.9s" repeatCount="indefinite"><mpath href="#w3" /></animateMotion>
+              </circle>
+            </svg>
+
+            <div class="preview-grid">
+              <div class="mini-tbl float-card-1">
+                <div class="mini-tbl-h"><span>users</span><span class="sc-badge">5</span></div>
+                <div class="mini-row"><span class="sc-badge sc-badge-solid">PK</span><span class="mono">id</span><span class="type-m">uuid</span></div>
+                <div class="mini-row"><span class="sc-badge">UQ</span><span class="mono">email</span><span class="type-m">varchar</span></div>
+                <div class="mini-row"><span class="mono">phone</span><span class="type-m">varchar</span></div>
+              </div>
+              <div class="mini-tbl float-card-2">
+                <div class="mini-tbl-h"><span>orders</span><span class="sc-badge">6</span></div>
+                <div class="mini-row"><span class="sc-badge sc-badge-solid">PK</span><span class="mono">id</span><span class="type-m">uuid</span></div>
+                <div class="mini-row"><span class="sc-badge sc-badge-accent">FK</span><span class="mono">user_id</span><span class="type-m">uuid</span></div>
+                <div class="mini-row"><span class="mono">total_cents</span><span class="type-m">int</span></div>
+              </div>
+              <div class="mini-tbl float-card-3">
+                <div class="mini-tbl-h"><span>products</span><span class="sc-badge">6</span></div>
+                <div class="mini-row"><span class="sc-badge sc-badge-solid">PK</span><span class="mono">id</span><span class="type-m">uuid</span></div>
+                <div class="mini-row"><span class="sc-badge">UQ</span><span class="mono">sku</span><span class="type-m">varchar</span></div>
+                <div class="mini-row"><span class="mono">price_cents</span><span class="type-m">int</span></div>
+              </div>
+              <div class="mini-tbl float-card-4">
+                <div class="mini-tbl-h"><span>payments</span><span class="sc-badge">6</span></div>
+                <div class="mini-row"><span class="sc-badge sc-badge-solid">PK</span><span class="mono">id</span><span class="type-m">uuid</span></div>
+                <div class="mini-row"><span class="sc-badge sc-badge-accent">FK</span><span class="mono">order_id</span><span class="type-m">uuid</span></div>
+                <div class="mini-row"><span class="mono">status</span><span class="type-m">varchar</span></div>
+              </div>
+            </div>
           </div>
-          <div class="mini-tbl">
-            <div class="mini-tbl-h"><span>products</span><span class="sc-badge">6</span></div>
-            <div class="mini-row"><span class="sc-badge sc-badge-solid">PK</span><span class="mono">id</span><span class="type-m">uuid</span></div>
-            <div class="mini-row"><span class="sc-badge">UQ</span><span class="mono">sku</span><span class="type-m">varchar(64)</span></div>
-            <div class="mini-row"><span class="mono">price_cents</span><span class="type-m">integer</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ANIMATED GIF & VISUAL TELEMETRY SHOWCASE -->
+    <section id="telemetry" class="telemetry-section">
+      <div class="section-head">
+        <div>
+          <span class="sc-badge sc-badge-accent">VISUAL CHOREOGRAPHY</span>
+          <h2>Live Neural Graph, Laser Crawler &amp; Packet Telemetry</h2>
+        </div>
+        <span class="mono section-sub">60fps vector SVG + seamless looping GIF telemetry</span>
+      </div>
+
+      <div class="telemetry-grid-cards">
+        <article class="tele-card holo-card">
+          <div class="tele-media">
+            <img src="/static/assets/neural-graph.gif" alt="Animated Schema.org Neural Graph" />
+            <span class="tele-pill mono">GRAPH TOPOLOGY</span>
           </div>
-          <div class="mini-tbl">
-            <div class="mini-tbl-h"><span>payments</span><span class="sc-badge">6</span></div>
-            <div class="mini-row"><span class="sc-badge sc-badge-solid">PK</span><span class="mono">id</span><span class="type-m">uuid</span></div>
-            <div class="mini-row"><span class="sc-badge sc-badge-accent">FK</span><span class="mono">order_id</span><span class="type-m">uuid</span></div>
-            <div class="mini-row"><span class="mono">status</span><span class="type-m">varchar(32)</span></div>
+          <div class="tele-body">
+            <h3>Interconnected <code>@graph</code> Mesh</h3>
+            <p>Live multi-node entity resolution connecting <code>WebSite</code>, <code>Organization</code>, <code>WebPage</code>, <code>FAQPage</code>, and <code>Offer</code> with zero dangling <code>@id</code> references.</p>
           </div>
+        </article>
+
+        <article class="tele-card holo-card">
+          <div class="tele-media">
+            <img src="/static/assets/laser-crawl.gif" alt="Animated DOM Laser Scan" />
+            <span class="tele-pill mono">PHASE 1 CRAWLER</span>
+          </div>
+          <div class="tele-body">
+            <h3>Laser DOM &amp; Canonical Sweep</h3>
+            <p>Extracts H1–H3, breadcrumbs, NAP, social links, prices, ratings, hours, and FAQs with optional Playwright rendering for SPA pages.</p>
+          </div>
+        </article>
+
+        <article class="tele-card holo-card">
+          <div class="tele-media tele-media-center">
+            <img src="/static/assets/radar-sweep.gif" alt="Animated Concentric Radar" class="radar-thumb" />
+            <span class="tele-pill mono">VALIDATION RADAR</span>
+          </div>
+          <div class="tele-body">
+            <h3>Concentric Integrity Audit</h3>
+            <p>Scores every schema out of 100 across required fields, canonical URL matching, and cross-node <code>@id</code> integrity.</p>
+          </div>
+        </article>
+
+        <article class="tele-card holo-card">
+          <div class="tele-media">
+            <img src="/static/assets/packet-telemetry.gif" alt="Animated Packet Telemetry Stream" />
+            <span class="tele-pill mono">PIPELINE THROUGHPUT</span>
+          </div>
+          <div class="tele-body">
+            <h3>Real-Time Export Stream</h3>
+            <p>Streams validated schemas into PostgreSQL/MySQL/SQLite DDL, Prisma, JSON Schema, Multi-Tab HTML, and live Google Docs.</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ANIMATED 4-STAGE PIPELINE ARCHITECTURE -->
+    <section id="pipeline" class="pipeline-section holo-card">
+      <div class="pipeline-head">
+        <span class="mono">ARCHITECTURAL PACKET FLOW</span>
+        <span class="sc-badge sc-badge-accent">SEO-Studio Cyber-Lime Engine</span>
+      </div>
+      <div class="pipeline-track">
+        <div class="pipe-node">
+          <div class="pipe-orb"><i data-lucide="radar" class="icon"></i></div>
+          <strong class="mono">01 / CRAWL</strong>
+          <span>Sitemap + robots.txt + BFS</span>
+        </div>
+        <div class="pipe-conduit"><span class="packet-dot"></span></div>
+        <div class="pipe-node">
+          <div class="pipe-orb"><i data-lucide="cpu" class="icon"></i></div>
+          <strong class="mono">02 / CLASSIFY</strong>
+          <span>13 Schema.org Page Types</span>
+        </div>
+        <div class="pipe-conduit"><span class="packet-dot" style="animation-delay:0.4s;"></span></div>
+        <div class="pipe-node">
+          <div class="pipe-orb"><i data-lucide="network" class="icon"></i></div>
+          <strong class="mono">03 / SYNTHESIZE</strong>
+          <span>Site + Page @graph JSON-LD</span>
+        </div>
+        <div class="pipe-conduit"><span class="packet-dot" style="animation-delay:0.8s;"></span></div>
+        <div class="pipe-node">
+          <div class="pipe-orb"><i data-lucide="file-spreadsheet" class="icon"></i></div>
+          <strong class="mono">04 / DELIVER</strong>
+          <span>SQL, Prisma &amp; Multi-Tab Docs</span>
         </div>
       </div>
     </section>
 
     <section id="workflow" class="spec-grid">
-      <div class="spec-card">
+      <div class="spec-card holo-card">
         <i data-lucide="layout-panel-left" class="icon"></i>
-        <h3>4-Zone IDE Workspace</h3>
-        <p>Collapsible table tree, interactive ER canvas with orthogonal <code>1:1</code> / <code>1:N</code> / <code>N:M</code> edges, right property inspector, and resizable output dock.</p>
+        <h3>4-Zone Animated IDE</h3>
+        <p>Collapsible table tree, interactive ER canvas with glowing packet-flow edges, right property inspector, and resizable output dock.</p>
       </div>
-      <div class="spec-card">
+      <div class="spec-card holo-card">
         <i data-lucide="git-compare" class="icon"></i>
         <h3>Schema Diff &amp; Validation</h3>
-        <p>Compare schema revisions with muted neutral diff rows, detect missing primary keys or orphan tables, and click any warning to focus on canvas.</p>
+        <p>Compare schema revisions, catch missing primary keys or dangling <code>@id</code> links, and click any warning to focus on canvas.</p>
       </div>
-      <div class="spec-card">
+      <div class="spec-card holo-card">
         <i data-lucide="terminal" class="icon"></i>
-        <h3>SQL, Prisma, JSON &amp; Docs</h3>
-        <p>Switch dialects between PostgreSQL, MySQL, and SQLite, export Prisma or JSON Schema, or crawl live websites into multi-tab Google Docs.</p>
+        <h3>Multi-Tab Google Docs</h3>
+        <p>Publish executive Definition + per-page schema tabs with auto-fitted summary tables, or export offline Multi-Tab HTML &amp; Markdown.</p>
       </div>
     </section>
 
-    <section id="outputs" class="cli-box">
+    <section id="outputs" class="cli-box holo-card">
       <div class="cli-head">
         <span class="mono">CLI &amp; Local Server</span>
         <a href="/studio" class="sc-btn sc-btn-primary sc-btn-sm">Launch Interactive Studio</a>

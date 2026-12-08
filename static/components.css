@@ -71,13 +71,29 @@ html, body {
 }
 
 .sc-btn-primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-fg);
+  position: relative;
+  overflow: hidden;
+  background: var(--accent-gradient);
+  border-color: rgba(168, 219, 34, 0.55);
+  color: #071018;
+  font-weight: 600;
+  box-shadow: 0 2px 12px rgba(56, 189, 248, 0.25);
+}
+.sc-btn-primary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 25%, rgba(255, 255, 255, 0.38) 50%, transparent 75%);
+  transform: translateX(-120%);
+  transition: transform 520ms var(--ease-out);
+  pointer-events: none;
+}
+.sc-btn-primary:hover:not(:disabled)::after {
+  transform: translateX(120%);
 }
 .sc-btn-primary:hover:not(:disabled) {
-  background: var(--accent-hover);
-  border-color: var(--accent-hover);
+  filter: brightness(1.06);
+  box-shadow: var(--shadow-glow);
 }
 
 .sc-btn-ghost {
@@ -196,7 +212,8 @@ html, body {
   right: var(--sp-2);
   bottom: -1px;
   height: 2px;
-  background: var(--accent);
+  background: var(--accent-gradient);
+  border-radius: 2px;
 }
 
 /* Badges */
@@ -268,24 +285,26 @@ html, body {
 .sc-dialog-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(15, 14, 13, 0.55);
+  background: rgba(6, 9, 16, 0.68);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   z-index: 80;
   display: grid;
   place-items: start center;
-  padding-top: 10vh;
+  padding-top: 8vh;
 }
 .sc-dialog {
-  width: min(580px, calc(100vw - 32px));
+  width: min(600px, calc(100vw - 32px));
   background: var(--bg-elevated);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-md);
+  box-shadow: 0 28px 64px -12px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(56, 189, 248, 0.14);
   overflow: hidden;
-  animation: fadeSlideIn var(--dur-fast) var(--ease-out);
+  animation: fadeSlideIn 220ms var(--ease-out);
 }
 @keyframes fadeSlideIn {
-  from { opacity: 0; transform: translateY(-4px); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; transform: translateY(-10px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 /* Monochrome Bottom-Right Toasts */
