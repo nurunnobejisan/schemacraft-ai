@@ -1249,11 +1249,14 @@ function renderPagesAuditTab() {
         ${analysis.pages.map((pg, idx) => {
           const curType = pg.canonical_type || "Service";
           const confPct = Math.round((pg.confidence ?? 1) * 100);
+          const eligible = pg.rich_results_audit?.eligible_features || [];
+          const rrtBadges = eligible.slice(0, 3).map((f) => `<span class="sc-badge sc-badge-accent" style="font-size:9.5px;">✓ ${escapeHtml(f)}</span>`).join(" ");
           return `
             <tr>
               <td>
                 <div><strong>${escapeHtml(pg.tab_title)}</strong></div>
                 <div class="mono" style="font-size:10px;color:var(--text-muted);">${escapeHtml(pg.canonical_url)}</div>
+                ${rrtBadges ? `<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:3px;">${rrtBadges}</div>` : ""}
               </td>
               <td>
                 <select class="sc-select override-select" data-override-idx="${idx}">
@@ -1324,24 +1327,56 @@ async function applyPageOverride(payload) {
 }
 
 function openMarkupDiffDialog(pg) {
-  el("dialogTitle").textContent = `Markup Diff — ${pg.tab_title}`;
+  el("dialogTitle").textContent = `Markup Diff & Suggested Code — ${pg.tab_title}`;
   const existingStr = pg.existing_jsonld?.length
     ? JSON.stringify(pg.existing_jsonld, null, 2)
     : "// No existing JSON-LD detected on crawled page";
-  const generatedStr = JSON.stringify(pg.schema_obj, null, 2);
+  const generatedStr = pg.script_html || `<script type="application/ld+json">\n${JSON.stringify(pg.schema_obj, null, 2)}\n</script>`;
+  const addons = Array.isArray(pg.recommended_snippets) ? pg.recommended_snippets : [];
+  const addonsHtml = addons.length
+    ? `<div style="margin-top:12px;border-top:1px solid var(--border-hairline);padding-top:10px;">
+        <div class="section-label">Suggested Schema Code Additions (Better Rich Results)</div>
+        ${addons.map((sn, i) => `
+          <div style="margin-top:8px;padding:8px 10px;background:var(--bg-elevated);border:1px solid var(--border-hairline);border-radius:6px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
+              <strong style="font-size:12px;">${escapeHtml(sn.title)}</strong>
+              <button type="button" class="sc-btn sc-btn-sm" data-copy-addon="${i}">Copy Snippet</button>
+            </div>
+            <div style="font-size:11px;color:var(--text-muted);margin-bottom:6px;">${escapeHtml(sn.why)}</div>
+            <pre class="mono" style="max-height:130px;overflow:auto;padding:8px;background:var(--bg-code);border:1px solid var(--border-hairline);border-radius:4px;font-size:10.5px;">${escapeHtml(JSON.stringify(sn.jsonld, null, 2))}</pre>
+          </div>
+        `).join("")}
+      </div>`
+    : "";
+
   el("exportDialogBody").innerHTML = `
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
       <div>
         <div class="section-label">Existing Page Markup</div>
-        <pre class="mono" style="max-height:300px;overflow:auto;padding:10px;background:var(--bg-code);border:1px solid var(--border-hairline);border-radius:6px;font-size:11px;">${escapeHtml(existingStr)}</pre>
+        <pre class="mono" style="max-height:240px;overflow:auto;padding:10px;background:var(--bg-code);border:1px solid var(--border-hairline);border-radius:6px;font-size:11px;">${escapeHtml(existingStr)}</pre>
       </div>
       <div>
-        <div class="section-label">Generated @graph Markup</div>
-        <pre class="mono" style="max-height:300px;overflow:auto;padding:10px;background:var(--bg-code);border:1px solid var(--border-hairline);border-radius:6px;font-size:11px;">${escapeHtml(generatedStr)}</pre>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+          <div class="section-label" style="margin:0;">Generated @graph Markup (${(pg.graph_nodes || []).length} entities)</div>
+          <button type="button" id="copyFullGraphBtn" class="sc-btn sc-btn-sm sc-btn-primary">Copy &lt;script&gt;</button>
+        </div>
+        <pre class="mono" style="max-height:240px;overflow:auto;padding:10px;background:var(--bg-code);border:1px solid var(--border-hairline);border-radius:6px;font-size:11px;">${escapeHtml(generatedStr)}</pre>
       </div>
     </div>
+    ${addonsHtml}
   `;
   el("exportBackdrop").classList.remove("hidden");
+  el("copyFullGraphBtn")?.addEventListener("click", async () => {
+    await navigator.clipboard.writeText(generatedStr);
+    showToast("Copied full <script type='application/ld+json'> @graph");
+  });
+  el("exportDialogBody").querySelectorAll("[data-copy-addon]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const idx = parseInt(btn.dataset.copyAddon, 10);
+      await navigator.clipboard.writeText(JSON.stringify(addons[idx].jsonld, null, 2));
+      showToast(`Copied snippet: ${addons[idx].title}`);
+    });
+  });
 }
 
 function openFieldOverrideDialog(pg) {

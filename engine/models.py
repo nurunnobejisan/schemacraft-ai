@@ -139,6 +139,7 @@ class SiteProfile(BaseModel):
     same_as: List[str] = Field(default_factory=list)
     booking_url: str = ""
     dining_reservation_url: str = ""
+    search_action_url: str = ""
     parent_org_name: str = ""
     parent_org_url: str = ""
     amenities: List[Dict[str, Any]] = Field(default_factory=list)
@@ -169,8 +170,12 @@ class PageData(BaseModel):
     brand_name: str = ""
     sku: str = ""
     gtin: str = ""
+    mpn: str = ""
+    category: str = ""
+    keywords: List[str] = Field(default_factory=list)
     availability: str = ""
     videos: List[Dict[str, str]] = Field(default_factory=list)
+    collection_links: List[Dict[str, str]] = Field(default_factory=list)
     paragraphs: List[str] = Field(default_factory=list)
     list_items: List[str] = Field(default_factory=list)
     visible_text: str = ""
@@ -235,6 +240,7 @@ class PageSchemaResult(BaseModel):
     generated_types: List[str] = Field(default_factory=list)
     existing_jsonld: List[Dict[str, Any]] = Field(default_factory=list)
     rich_results_audit: Dict[str, Any] = Field(default_factory=dict)
+    recommended_snippets: List[Dict[str, Any]] = Field(default_factory=list)
     graph_nodes: List[Dict[str, Any]] = Field(default_factory=list)
     graph_edges: List[Dict[str, str]] = Field(default_factory=list)
 

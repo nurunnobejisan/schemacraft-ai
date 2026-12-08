@@ -883,6 +883,9 @@ def _extract_rich_metadata(
     brand_name = ""
     sku = ""
     gtin = ""
+    mpn = ""
+    category = ""
+    keywords: List[str] = []
     availability = ""
     og_video = ""
 
@@ -903,6 +906,10 @@ def _extract_rich_metadata(
             sku = val
         elif k in ("product:availability", "availability") and not availability:
             availability = val
+        elif k in ("product:category", "article:section") and not category:
+            category = val
+        elif k == "keywords" and not keywords:
+            keywords = [_clean_text(x) for x in val.split(",") if _clean_text(x)][:12]
         elif k in ("og:video", "og:video:url", "og:video:secure_url") and not og_video:
             og_video = val
 
@@ -949,12 +956,22 @@ def _extract_rich_metadata(
         if not brand_name and n.get("brand"):
             b = n["brand"]
             brand_name = _clean_text(b.get("name", "")) if isinstance(b, dict) else _clean_text(str(b))
+        if not mpn and isinstance(n.get("mpn"), str):
+            mpn = _clean_text(n["mpn"])
+        if not category and isinstance(n.get("category"), str):
+            category = _clean_text(n["category"])
+        elif not category and isinstance(n.get("articleSection"), str):
+            category = _clean_text(n["articleSection"])
 
-    # Regex fallbacks in visible text for explicit SKU / GTIN / Stock markers
+    # Regex fallbacks in visible text for explicit SKU / GTIN / MPN / Stock markers
     if not sku:
         m_sku = re.search(r"\bSKU\s*[:#]\s*([A-Za-z0-9._-]{3,32})", visible_text, re.I)
         if m_sku:
             sku = m_sku.group(1)
+    if not mpn:
+        m_mpn = re.search(r"\bMPN\s*[:#]\s*([A-Za-z0-9._-]{3,32})", visible_text, re.I)
+        if m_mpn:
+            mpn = m_mpn.group(1)
     if not gtin:
         m_gtin = re.search(r"\b(?:GTIN|UPC|EAN)\s*[:#]?\s*(\d{8,14})\b", visible_text, re.I)
         if m_gtin:
@@ -1032,6 +1049,9 @@ def _extract_rich_metadata(
         "brand_name": brand_name,
         "sku": sku,
         "gtin": gtin,
+        "mpn": mpn,
+        "category": category,
+        "keywords": keywords,
         "availability": availability,
         "videos": videos[:8],
     }
@@ -1131,6 +1151,27 @@ def extract_page_data(
     attractions = _extract_attractions(jsonld_nodes, soup_clean) if page_type == "explore" else []
     rooms, offers = _extract_rooms_or_offers(soup_clean, page_type, canonical_url)
     rich_meta = _extract_rich_metadata(soup, jsonld_nodes, visible_text, title, base_url, og_image)
+    resolved_cat = rich_meta["category"] or (
+        breadcrumbs[-2].name if len(breadcrumbs) >= 3 else (breadcrumbs[-1].name if len(breadcrumbs) == 2 else "")
+    )
+    collection_links: List[Dict[str, str]] = []
+    if page_type in ("category", "product", "gallery", "explore"):
+        seen_cl: Set[str] = set()
+        for a in soup_clean.find_all("a", href=True):
+            href = urljoin(base_url, a["href"].strip())
+            if not _same_site(href, base_url):
+                continue
+            norm_h = normalize_url(href)
+            if norm_h == canonical_url or norm_h in seen_cl or is_asset_url(norm_h):
+                continue
+            low_h = norm_h.lower()
+            if any(seg in low_h for seg in ("/products/", "/product/", "/items/", "/collections/", "/rooms/", "/services/")):
+                txt = _clean_text(a.get_text(" ", strip=True))
+                if 3 <= len(txt) <= 90:
+                    seen_cl.add(norm_h)
+                    collection_links.append({"name": txt, "url": norm_h})
+            if len(collection_links) >= 12:
+                break
 
     return PageData(
         requested_url=requested_url,
@@ -1157,8 +1198,12 @@ def extract_page_data(
         brand_name=rich_meta["brand_name"],
         sku=rich_meta["sku"],
         gtin=rich_meta["gtin"],
+        mpn=rich_meta["mpn"],
+        category=resolved_cat,
+        keywords=rich_meta["keywords"],
         availability=rich_meta["availability"],
         videos=rich_meta["videos"],
+        collection_links=collection_links,
         paragraphs=paragraphs[:25],
         list_items=list_items[:40],
         visible_text=visible_text[:8000],
@@ -1370,6 +1415,16 @@ def build_site_profile(base_url: str, pages: List[PageData], raw_home_html: str 
             pm = PHONE_RE.search(full_text)
             if pm:
                 profile.telephone = pm.group(0)
+        if not profile.search_action_url:
+            for form in soup.find_all("form"):
+                act = (form.get("action") or "").strip()
+                inp = form.find("input", attrs={"name": True})
+                qname = inp.get("name", "").strip() if inp else ""
+                if ("search" in act.lower() or qname in ("q", "s", "query", "search")) and qname:
+                    search_base = urljoin(base_url, act or "/")
+                    sep = "&" if "?" in search_base else "?"
+                    profile.search_action_url = f"{search_base}{sep}{qname}={{search_term_string}}"
+                    break
 
     combined_text = " ".join(
         [p.meta_description + " " + " ".join(p.paragraphs) + " " + " ".join(p.list_items) + " " + p.visible_text for p in pages]

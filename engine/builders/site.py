@@ -45,8 +45,15 @@ def build_site_entities(profile: SiteProfile) -> Tuple[List[Dict[str, Any]], Lis
         "name": profile.site_name or base,
         "url": base,
     }
+    if profile.description:
+        org_node["description"] = profile.description
     if profile.logo:
-        org_node["logo"] = profile.logo
+        org_node["logo"] = {
+            "@type": "ImageObject",
+            "@id": f"{base}#logo",
+            "url": profile.logo,
+            "contentUrl": profile.logo,
+        }
     else:
         missing.append(MissingField(
             field="logo",
@@ -60,6 +67,18 @@ def build_site_entities(profile: SiteProfile) -> Tuple[List[Dict[str, Any]], Lis
         org_node["telephone"] = profile.telephone
     if profile.email:
         org_node["email"] = profile.email
+    if profile.telephone or profile.email:
+        cp: Dict[str, Any] = {
+            "@type": "ContactPoint",
+            "contactType": "customer service",
+        }
+        if profile.telephone:
+            cp["telephone"] = profile.telephone
+        if profile.email:
+            cp["email"] = profile.email
+        if profile.available_languages:
+            cp["availableLanguage"] = profile.available_languages
+        org_node["contactPoint"] = cp
 
     biz_type = profile.entity_type or "LocalBusiness"
     biz_node: Dict[str, Any] = {
@@ -72,7 +91,7 @@ def build_site_entities(profile: SiteProfile) -> Tuple[List[Dict[str, Any]], Lis
     if profile.description:
         biz_node["description"] = profile.description
     if profile.logo:
-        biz_node["logo"] = profile.logo
+        biz_node["logo"] = {"@id": f"{base}#logo"}
     if profile.hero_images:
         biz_node["image"] = profile.hero_images[:4]
     if profile.telephone:
@@ -92,6 +111,14 @@ def build_site_entities(profile: SiteProfile) -> Tuple[List[Dict[str, Any]], Lis
         biz_node["hasMap"] = profile.has_map
     if profile.geo:
         biz_node["geo"] = {"@type": "GeoCoordinates", **profile.geo}
+    if profile.opening_hours:
+        biz_node["openingHours"] = profile.opening_hours
+    if profile.payment_accepted:
+        biz_node["paymentAccepted"] = profile.payment_accepted
+    if profile.currencies_accepted:
+        biz_node["currenciesAccepted"] = profile.currencies_accepted
+    if profile.price_range and biz_type in ("Hotel", "Restaurant", "LocalBusiness", "Store"):
+        biz_node["priceRange"] = profile.price_range
 
     if any([profile.address.street, profile.address.city, profile.address.region]):
         biz_node["address"] = build_address_node(profile)
@@ -104,12 +131,6 @@ def build_site_entities(profile: SiteProfile) -> Tuple[List[Dict[str, Any]], Lis
         ))
 
     if biz_type == "Hotel":
-        if profile.price_range:
-            biz_node["priceRange"] = profile.price_range
-        if profile.currencies_accepted:
-            biz_node["currenciesAccepted"] = profile.currencies_accepted
-        if profile.payment_accepted:
-            biz_node["paymentAccepted"] = profile.payment_accepted
         if profile.checkin_time:
             biz_node["checkinTime"] = profile.checkin_time
         if profile.checkout_time:
@@ -124,8 +145,6 @@ def build_site_entities(profile: SiteProfile) -> Tuple[List[Dict[str, Any]], Lis
             biz_node["availableLanguage"] = profile.available_languages
         if profile.smoking_allowed is not None:
             biz_node["smokingAllowed"] = profile.smoking_allowed
-        if profile.opening_hours:
-            biz_node["openingHours"] = profile.opening_hours
         if profile.registration_cin:
             biz_node["identifier"] = {"@type": "PropertyValue", "propertyID": "CIN", "value": profile.registration_cin}
         if profile.slogan:
@@ -142,9 +161,20 @@ def build_site_entities(profile: SiteProfile) -> Tuple[List[Dict[str, Any]], Lis
         "@id": site_id,
         "url": base,
         "name": profile.site_name or base,
-        "inLanguage": "en-US",
+        "inLanguage": profile.available_languages[0] if profile.available_languages else "en-US",
         "publisher": {"@id": org_id},
         "about": {"@id": biz_id},
     }
+    if profile.description:
+        website_node["description"] = profile.description
+    if profile.search_action_url:
+        website_node["potentialAction"] = {
+            "@type": "SearchAction",
+            "target": {
+                "@type": "EntryPoint",
+                "urlTemplate": profile.search_action_url,
+            },
+            "query-input": "required name=search_term_string",
+        }
 
     return [website_node, org_node, biz_node], missing

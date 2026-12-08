@@ -140,6 +140,107 @@ def build_page_recommendations(page: PageSchemaResult) -> List[str]:
     return deduped
 
 
+def build_recommended_snippets(page: PageSchemaResult) -> List[Dict[str, Any]]:
+    """Build copy-pasteable optional JSON-LD upgrade snippets to add for stronger Rich Results."""
+    ctype = page.canonical_type or page.page_type or "Service"
+    url = page.canonical_url
+    missing_fields = {(m.schema_type, m.field) for m in page.needs_input}
+    snippets: List[Dict[str, Any]] = []
+
+    if ctype == "Product":
+        if ("Product", "aggregateRating") not in missing_fields and not any(
+            isinstance(n, dict) and n.get("@type") == "Product" and "aggregateRating" in n
+            for n in page.schema_obj.get("@graph", [])
+        ):
+            snippets.append({
+                "title": "Add Verified AggregateRating & Customer Review",
+                "why": "Unlocks star ratings and Review snippets in Google Product Results (replace with verified on-page review totals only).",
+                "jsonld": {
+                    "aggregateRating": {
+                        "@type": "AggregateRating",
+                        "ratingValue": "<VERIFIED_RATING_VALUE>",
+                        "bestRating": 5,
+                        "reviewCount": "<VERIFIED_REVIEW_COUNT>",
+                    }
+                },
+            })
+        snippets.append({
+            "title": "Add Google Merchant Shipping & Return Policy",
+            "why": "Improves Google Merchant Listing eligibility under Offer with transparent shipping & return rules.",
+            "jsonld": {
+                "hasMerchantReturnPolicy": {
+                    "@type": "MerchantReturnPolicy",
+                    "applicableCountry": "US",
+                    "returnPolicyCategory": "https://schema.org/MerchantReturnFiniteReturnWindow",
+                    "merchantReturnDays": 30,
+                },
+                "shippingDetails": {
+                    "@type": "OfferShippingDetails",
+                    "shippingDestination": {"@type": "DefinedRegion", "addressCountry": "US"},
+                },
+            },
+        })
+    elif ctype in ("Home", "Hotel"):
+        snippets.append({
+            "title": "Add Official Star Rating & Check-In Window (Hotel V30.1)",
+            "why": "Strengthens LodgingBusiness Knowledge Panel signals when verified on-site.",
+            "jsonld": {
+                "@type": "Rating",
+                "ratingValue": "<OFFICIAL_STAR_RATING>",
+                "bestRating": 5,
+                "author": {"@type": "Organization", "name": "<RATING_BODY>"},
+            },
+        })
+        if not any("SearchAction" in json.dumps(n) for n in page.schema_obj.get("@graph", [])):
+            snippets.append({
+                "title": "Add WebSite SearchAction (Sitelinks Search Box)",
+                "why": "Enables Google Sitelinks Search Box when your domain supports ?q= site search.",
+                "jsonld": {
+                    "potentialAction": {
+                        "@type": "SearchAction",
+                        "target": {"@type": "EntryPoint", "urlTemplate": f"{url.rstrip('/')}/search?q={{search_term_string}}"},
+                        "query-input": "required name=search_term_string",
+                    }
+                },
+            })
+    elif ctype == "Article":
+        snippets.append({
+            "title": "Add Author Profile & Companion FAQPage",
+            "why": "Reinforces E-E-A-T author authority and structured Q&A coverage for AI answers.",
+            "jsonld": {
+                "author": {
+                    "@type": "Person",
+                    "name": "<AUTHOR_FULL_NAME>",
+                    "url": "<AUTHOR_BIO_URL>",
+                    "sameAs": ["<LINKEDIN_OR_X_URL>"],
+                }
+            },
+        })
+    elif ctype == "Category":
+        snippets.append({
+            "title": "Add OfferCatalog Linking Collection Items",
+            "why": "Connects your category CollectionPage directly to featured Offer / Product URLs.",
+            "jsonld": {
+                "@type": "OfferCatalog",
+                "name": page.title or page.tab_title,
+                "url": url,
+            },
+        })
+    else:
+        snippets.append({
+            "title": "Add Service Offer & Customer Action",
+            "why": "Surfaces pricing expectations or inquiry booking links clearly to search engines.",
+            "jsonld": {
+                "@type": "Service",
+                "url": url,
+                "provider": {"@type": "Organization", "name": "<BRAND_NAME>"},
+                "potentialAction": {"@type": "ReserveAction", "target": url},
+            },
+        })
+
+    return snippets[:3]
+
+
 def render_markdown_deck(analysis: SiteAnalysisResult, *, include_definition: bool = False) -> str:
     """Render the Schema Optimization deck in Markdown using the permanent tab-focused template."""
     p = analysis.profile
@@ -193,6 +294,17 @@ def render_markdown_deck(analysis: SiteAnalysisResult, *, include_definition: bo
             for rec in recs:
                 lines.append(f"- {rec}")
             lines.append("")
+        addons = page.recommended_snippets or build_recommended_snippets(page)
+        if addons:
+            lines.append("### Suggested Additional Schema Code (Upgrade Snippets)")
+            lines.append("")
+            for sn in addons:
+                lines.append(f"**{sn['title']}** — {sn['why']}")
+                lines.append("")
+                lines.append("```json")
+                lines.append(json.dumps(sn["jsonld"], indent=2, ensure_ascii=False))
+                lines.append("```")
+                lines.append("")
         lines.extend(["---", ""])
 
     return "\n".join(lines)
@@ -227,6 +339,19 @@ def render_multitab_html(
             if recs
             else ""
         )
+        addons = pg.recommended_snippets or build_recommended_snippets(pg)
+        addons_html = (
+            "<div class=\"recs-box\" style=\"border-left-color:#188038;margin-top:10px;\">"
+            "<h2>Suggested Schema Code Additions</h2>"
+            + "".join(
+                f"<p style='margin:6px 0 4px;'><strong>{esc(sn['title'])}</strong> — {esc(sn['why'])}</p>"
+                f"<pre><code>{esc(json.dumps(sn['jsonld'], indent=2, ensure_ascii=False))}</code></pre>"
+                for sn in addons
+            )
+            + "</div>"
+            if addons
+            else ""
+        )
         section_cls = "tab-section first-tab" if idx == 0 and not include_definition else "tab-section"
         page_sections.append(
             f"<section class=\"{section_cls}\">"
@@ -247,6 +372,7 @@ def render_multitab_html(
             f"<hr />"
             f"<pre><code>{esc(format_script_pretty(pg))}</code></pre>"
             f"{recs_html}"
+            f"{addons_html}"
             f"</section>"
         )
 

@@ -11,7 +11,7 @@ import app as studio_app
 from engine.crawler import extract_page_data
 from engine.export.markdown import build_page_recommendations
 from engine.generator import generate_page_schema
-from engine.models import AddressInfo, SiteProfile
+from engine.models import AddressInfo, SiteAnalysisResult, SiteProfile
 from engine.validator import validate_schema
 from engine.vocab import (
     GOOGLE_RICH_RESULTS_SPEC,
@@ -150,3 +150,56 @@ def test_audit_rich_results_catches_errors_and_training_export(tmp_path: Path):
     val_resp = client.post("/api/validate", json={"raw_jsonld": json.dumps(incomplete_event)})
     assert val_resp.status_code == 200
     assert val_resp.json()["rich_results"]["error_count"] >= 2
+
+
+def test_deep_schema_builders_search_action_speakable_video_and_addons():
+    from engine.crawler import build_site_profile
+    from engine.export import render_markdown_deck
+
+    home_html = """<!DOCTYPE html>
+    <html><head><title>Peak Gear Store</title><meta name="keywords" content="kayaks, paddles" /></head>
+    <body>
+      <h1>Peak Gear Store</h1>
+      <form action="/search"><input name="q" /></form>
+      <a href="tel:+15550199">(555) 0199</a>
+      <a href="/products/touring-kayak/">Touring Kayak</a>
+      <p>Add to cart kayaks and dry bags.</p>
+    </body></html>"""
+
+    cat_html = """<!DOCTYPE html>
+    <html><head><title>Kayaks Collection</title></head>
+    <body>
+      <h1>Kayaks</h1>
+      <a href="/products/touring-kayak/">Touring Kayak Pro</a>
+      <a href="/products/river-kayak/">River Kayak Lite</a>
+      <video poster="https://peak.example/vthumb.jpg" src="https://peak.example/tour.mp4"></video>
+      <time itemprop="datePublished" datetime="2026-09-20T10:00:00Z">Sep 20, 2026</time>
+    </body></html>"""
+
+    home_pg = extract_page_data(home_html, "https://peak.example/", "https://peak.example/")
+    cat_pg = extract_page_data(cat_html, "https://peak.example/collections/kayaks/", "https://peak.example/")
+    assert len(cat_pg.collection_links) == 2
+
+    prof = build_site_profile("https://peak.example/", [home_pg, cat_pg], raw_home_html=home_html)
+    assert "{search_term_string}" in prof.search_action_url
+
+    cat_res = generate_page_schema(prof, cat_pg)
+    ws_node = next(n for n in cat_res.schema_obj["@graph"] if n.get("@type") == "WebSite")
+    wp_node = next(n for n in cat_res.schema_obj["@graph"] if n.get("@type") == "CollectionPage")
+    il_node = next(n for n in cat_res.schema_obj["@graph"] if n.get("@type") == "ItemList")
+    assert ws_node["potentialAction"]["@type"] == "SearchAction"
+    assert wp_node["speakable"]["@type"] == "SpeakableSpecification"
+    assert il_node["itemListElement"][0]["url"] == "https://peak.example/products/touring-kayak/"
+    assert any(n.get("@type") == "VideoObject" for n in cat_res.schema_obj["@graph"])
+    assert len(cat_res.recommended_snippets) >= 1
+
+    analysis = SiteAnalysisResult(
+        profile=prof,
+        pages=[cat_res],
+        average_score=cat_res.score,
+        total_nodes=len(cat_res.graph_nodes),
+        total_existing_types=0,
+        total_generated_types=len(cat_res.generated_types),
+    )
+    md = render_markdown_deck(analysis)
+    assert "### Suggested Additional Schema Code" in md

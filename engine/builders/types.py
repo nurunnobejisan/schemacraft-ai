@@ -68,15 +68,38 @@ def build_webpage_node(
         "about": {"@id": site_entity_id(profile)},
         "breadcrumb": {"@id": f"{url}#breadcrumb"},
         "inLanguage": page.in_language or "en-US",
+        "speakable": {
+            "@type": "SpeakableSpecification",
+            "cssSelector": ["h1", "meta[name='description']"],
+        },
     }
     if desc:
         node["description"] = desc
+    if page.date_published:
+        node["datePublished"] = page.date_published
+    if page.date_modified:
+        node["dateModified"] = page.date_modified
+    if page.keywords:
+        node["keywords"] = page.keywords
     if main_entity_id:
         node["mainEntity"] = {"@id": main_entity_id}
 
     hero = page.og_image or (page.images[0].url if page.images else "")
     if hero:
-        node["primaryImageOfPage"] = {"@type": "ImageObject", "url": hero}
+        pimg: Dict[str, Any] = {
+            "@type": "ImageObject",
+            "@id": f"{url}#primaryimage",
+            "url": hero,
+            "contentUrl": hero,
+        }
+        if page.og_image_caption:
+            pimg["caption"] = page.og_image_caption
+        elif page.images and page.images[0].caption:
+            pimg["caption"] = page.images[0].caption
+        if page.og_image_width and page.og_image_height:
+            pimg["width"] = page.og_image_width
+            pimg["height"] = page.og_image_height
+        node["primaryImageOfPage"] = pimg
     return node, missing
 
 
@@ -146,12 +169,17 @@ def _build_product(profile: SiteProfile, page: PageData) -> Tuple[List[Dict[str,
         "@id": prod_id,
         "name": page.h1 or page.title or page.tab_title,
         "url": url,
+        "mainEntityOfPage": {"@id": f"{url}#webpage"},
         "brand": {"@type": "Brand", "name": page.brand_name} if page.brand_name else {"@id": f"{profile.base_url}#organization"},
     }
     if page.sku:
         prod["sku"] = page.sku
     if page.gtin:
         prod["gtin"] = page.gtin
+    if page.mpn:
+        prod["mpn"] = page.mpn
+    if page.category:
+        prod["category"] = page.category
     desc = page.meta_description or (page.paragraphs[0] if page.paragraphs else "")
     if desc:
         prod["description"] = desc
@@ -159,9 +187,17 @@ def _build_product(profile: SiteProfile, page: PageData) -> Tuple[List[Dict[str,
         missing.append(MissingField(field="description", schema_type="Product", severity="recommended", reason="Product description missing from page."))
 
     if page.images:
-        prod["image"] = [img.url for img in page.images[:5]]
+        prod["image"] = [
+            {
+                "@type": "ImageObject",
+                "url": img.url,
+                "contentUrl": img.url,
+                **({"caption": img.caption} if img.caption else {}),
+            }
+            for img in page.images[:5]
+        ]
     elif page.og_image:
-        prod["image"] = [page.og_image]
+        prod["image"] = [{"@type": "ImageObject", "url": page.og_image, "contentUrl": page.og_image}]
     else:
         missing.append(MissingField(field="image", schema_type="Product", severity="required", reason="Product image URL not found on page."))
 
@@ -210,10 +246,17 @@ def _build_article(profile: SiteProfile, page: PageData) -> Tuple[List[Dict[str,
         "headline": (page.h1 or page.title or page.tab_title)[:110],
         "mainEntityOfPage": {"@id": f"{url}#webpage"},
         "publisher": {"@id": f"{profile.base_url}#organization"},
+        "inLanguage": page.in_language or "en-US",
     }
     desc = page.meta_description or (page.paragraphs[0] if page.paragraphs else "")
     if desc:
         art["description"] = desc
+    if page.visible_text:
+        art["wordCount"] = len(page.visible_text.split())
+    if page.category:
+        art["articleSection"] = page.category
+    if page.keywords:
+        art["keywords"] = page.keywords
     hero = page.og_image or (page.images[0].url if page.images else "")
     if hero:
         art["image"] = [hero]
@@ -460,14 +503,21 @@ def _build_category(profile: SiteProfile, page: PageData) -> Tuple[List[Dict[str
             ],
         })
     else:
-        items = [
-            {"@type": "ListItem", "position": i, "name": txt}
-            for i, txt in enumerate(page.list_items[:15] or page.headings.get("h2", [])[:15], start=1)
-        ]
+        if page.collection_links:
+            items = [
+                {"@type": "ListItem", "position": i, "name": item["name"], "url": item["url"]}
+                for i, item in enumerate(page.collection_links[:12], start=1)
+            ]
+        else:
+            items = [
+                {"@type": "ListItem", "position": i, "name": txt}
+                for i, txt in enumerate(page.list_items[:15] or page.headings.get("h2", [])[:15], start=1)
+            ]
         nodes.append({
             "@type": "ItemList",
             "@id": main_id,
             "name": page.h1 or page.title or "Category",
+            "url": url,
             "numberOfItems": len(items),
             "itemListElement": items,
         })

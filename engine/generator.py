@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, Set
 
 from .builders import build_page_graph, build_site_entity_graph
+from .export.markdown import build_recommended_snippets
 from .models import ClassificationResult, PageExtract, PageSchemaResult, SiteProfile
 from .validator import build_fix_suggestions, extract_graph_topology, validate_schema
 from .vocab import audit_rich_results_eligibility
@@ -43,7 +44,7 @@ def generate_page_schema(
     existing_types = _flatten_types(page.existing_jsonld)
     generated_types = _flatten_types([schema_obj])
 
-    return PageSchemaResult(
+    res = PageSchemaResult(
         tab_title=page.tab_title or cls.tab_title,
         page_type=page.page_type or cls.page_type,
         canonical_type=cls.canonical_type,
@@ -66,6 +67,8 @@ def generate_page_schema(
         graph_nodes=nodes,
         graph_edges=edges,
     )
+    res.recommended_snippets = build_recommended_snippets(res)
+    return res
 
 
 __all__ = ["build_site_entity_graph", "generate_page_schema"]

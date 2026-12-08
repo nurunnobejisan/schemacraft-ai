@@ -27,7 +27,20 @@ def build_page_graph(
     webpage_node, wp_missing = build_webpage_node(profile, page, webpage_type, main_entity_id)
     breadcrumb_node = build_breadcrumb_node(profile, page)
 
-    graph: List[Dict[str, Any]] = [*site_nodes, webpage_node, breadcrumb_node, *page_nodes]
+    video_nodes: List[Dict[str, Any]] = []
+    for v_idx, vid in enumerate(page.videos[:2], start=1):
+        if vid.get("content_url") and vid.get("thumbnail_url") and vid.get("upload_date"):
+            video_nodes.append({
+                "@type": "VideoObject",
+                "@id": f"{page.canonical_url}#video-{v_idx}",
+                "name": vid.get("name") or page.h1 or page.title or "Featured Video",
+                "description": vid.get("description") or page.meta_description or (page.paragraphs[0] if page.paragraphs else ""),
+                "contentUrl": vid["content_url"],
+                "thumbnailUrl": [vid["thumbnail_url"]],
+                "uploadDate": vid["upload_date"],
+            })
+
+    graph: List[Dict[str, Any]] = [*site_nodes, webpage_node, breadcrumb_node, *page_nodes, *video_nodes]
 
     # Deduplicate by @id while preserving order
     seen_ids: Set[str] = set()

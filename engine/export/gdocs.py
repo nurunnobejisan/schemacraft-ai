@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from ..models import PageSchemaResult, SiteAnalysisResult
-from .markdown import build_page_recommendations, format_script_pretty
+from .markdown import build_page_recommendations, build_recommended_snippets, format_script_pretty
 
 
 def resolve_gdocs_bin() -> Optional[str]:
@@ -228,6 +228,35 @@ def _build_page_batch(page: PageSchemaResult) -> List[Dict[str, Any]]:
             "space_below": 4,
         })
         ops.append({"op": "bullet-list", "items": recs})
+
+    addons = page.recommended_snippets or build_recommended_snippets(page)
+    if addons:
+        ops.append({
+            "op": "heading",
+            "text": "Suggested Schema Code Additions",
+            "level": "2",
+            "font_size": 12.5,
+            "text_color": "#188038",
+            "bold": True,
+            "space_above": 10,
+            "space_below": 4,
+        })
+        for sn in addons:
+            ops.append({
+                "op": "rich-text",
+                "runs": [
+                    {"text": f"{sn['title']}: ", "bold": True},
+                    {"text": sn["why"], "text_color": "#5f6368"},
+                ],
+            })
+            ops.append({
+                "op": "append",
+                "text": json.dumps(sn["jsonld"], indent=2, ensure_ascii=False),
+                "font_family": "Roboto Mono",
+                "font_size": 9.0,
+                "text_color": "#202124",
+                "paragraph_bg_color": "#F8F9FA",
+            })
 
     return ops
 

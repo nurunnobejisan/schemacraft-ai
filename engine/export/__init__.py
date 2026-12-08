@@ -14,6 +14,7 @@ from .gslides import export_to_google_slides, get_gslides_status, resolve_gslide
 from .jsonld import export_json_bundle, render_paste_snippet
 from .markdown import (
     build_page_recommendations,
+    build_recommended_snippets,
     format_script_pretty,
     render_markdown_deck,
     render_multitab_html,
@@ -24,6 +25,7 @@ __all__ = [
     "_build_definition_batch",
     "_build_page_batch",
     "build_page_recommendations",
+    "build_recommended_snippets",
     "export_before_after_pptx",
     "export_csv_audit",
     "export_json_bundle",
