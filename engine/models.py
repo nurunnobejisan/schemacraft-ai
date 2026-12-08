@@ -137,6 +137,7 @@ class PageSchemaResult(BaseModel):
     checks: List[ValidationCheck]
     existing_types: List[str] = Field(default_factory=list)
     generated_types: List[str] = Field(default_factory=list)
+    existing_jsonld: List[Dict[str, Any]] = Field(default_factory=list)
     graph_nodes: List[Dict[str, Any]] = Field(default_factory=list)
     graph_edges: List[Dict[str, str]] = Field(default_factory=list)
 

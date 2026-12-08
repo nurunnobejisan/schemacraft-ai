@@ -3,28 +3,30 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SchemaCraft AI — Schema Optimization &amp; Visual Knowledge Graph Studio</title>
+  <title>SchemaCraft AI — Complex Visual Knowledge Graph &amp; Schema Studio</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
+  <div class="bg-grid"></div>
   <div class="bg-glow"></div>
 
   <header class="topbar">
     <div class="brand">
       <div class="brand-mark">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="12" cy="5" r="2.5"></circle>
-          <circle cx="5" cy="18" r="2.5"></circle>
-          <circle cx="19" cy="18" r="2.5"></circle>
-          <path d="M10.8 7.2L6.2 15.8M13.2 7.2l4.6 8.6M7.5 18h9"></path>
+          <circle cx="12" cy="4.5" r="2.2"></circle>
+          <circle cx="4.5" cy="18.5" r="2.2"></circle>
+          <circle cx="19.5" cy="18.5" r="2.2"></circle>
+          <circle cx="12" cy="13" r="1.8"></circle>
+          <path d="M12 6.7v4.5M10.4 14.1l-4.4 3.3M13.6 14.1l4.4 3.3M6.7 18.5h10.6"></path>
         </svg>
       </div>
       <div>
-        <div class="brand-name">SchemaCraft AI</div>
-        <div class="brand-sub">Schema.org @graph Studio &amp; Google Docs Generator</div>
+        <div class="brand-name">SchemaCraft AI <span class="ver-pill">PRO GRAPH</span></div>
+        <div class="brand-sub">Visual Knowledge Graph Studio • Rich Results Auditor • Multi-Tab Google Docs Engine</div>
       </div>
     </div>
 
@@ -39,8 +41,8 @@
     <section class="command-card">
       <div class="command-header">
         <div>
-          <h1>Turn any website into validated Schema.org Docs</h1>
-          <p>Paste a root website URL (auto-crawls sitemap &amp; nav) or specific page URLs. Inspect the live <code>@graph</code> Knowledge Graph, Rich Snippet preview, and push straight to a multi-tab Google Doc.</p>
+          <h1>Automated Schema.org <code>@graph</code> Intelligence</h1>
+          <p>Enter a root domain or page URLs. Crawls sitemaps, AJAX venues, FAQs &amp; media, constructs an interconnected Knowledge Graph, and exports directly into formatted multi-tab Google Docs.</p>
         </div>
         <div class="presets">
           <span class="preset-label">Presets:</span>
@@ -53,7 +55,7 @@
 
       <form id="analyzeForm" class="command-form">
         <div class="url-input-wrap">
-          <textarea id="urlsInput" rows="2" placeholder="Enter website URL (e.g. https://hotelteatro.com/) or multiple page URLs one per line..."></textarea>
+          <textarea id="urlsInput" rows="2" placeholder="Enter website URL (e.g. https://hotelteatro.com/) or paste multiple page URLs (one per line)..."></textarea>
         </div>
         <div class="controls-row">
           <label class="control-field">
@@ -75,7 +77,7 @@
             </select>
           </label>
           <button id="analyzeBtn" class="btn btn-primary" type="submit">
-            <span class="btn-label">Analyze &amp; Generate Schemas</span>
+            <span class="btn-label">Analyze &amp; Visualize</span>
             <span class="spinner hidden" id="analyzeSpinner"></span>
           </button>
         </div>
@@ -88,18 +90,18 @@
       <div class="empty-grid">
         <div class="feature-card">
           <div class="feature-icon amber">01</div>
-          <h3>Smart Hospitality &amp; Local Crawler</h3>
-          <p>Resolves canonical redirects, parses FAQs, room cards, EventVenues (including WordPress AJAX tabs), gallery photography, NAP, and booking actions.</p>
+          <h3>Physics Force &amp; Site-Wide Mesh</h3>
+          <p>Switch between draggable Force Constellation, Hierarchical Tier Tree, and full Site-Wide Multi-Page Knowledge Mesh with expandable child entities.</p>
         </div>
         <div class="feature-card">
           <div class="feature-icon cyan">02</div>
-          <h3>Visual @graph Explorer</h3>
-          <p>Interactive node-and-edge knowledge graph linking <code>WebSite</code>, <code>Hotel</code>, <code>WebPage</code>, <code>BreadcrumbList</code>, <code>EventVenue</code>, <code>ImageGallery</code>, and <code>FAQPage</code>.</p>
+          <h3>6-Axis Radar &amp; Coverage Matrix</h3>
+          <p>Inspect entity coverage heatmaps across every page, before-vs-after JSON-LD diffs, Google Desktop/Mobile SERP previews, and AI Knowledge Cards.</p>
         </div>
         <div class="feature-card">
           <div class="feature-icon emerald">03</div>
-          <h3>1-Click Multi-Tab Google Doc</h3>
-          <p>Creates a formatted Google Doc with a <code>Definition</code> tab plus one tab per page, validated with straight quotes ready for production deployment.</p>
+          <h3>Live Editor &amp; Google Docs Sync</h3>
+          <p>Edit any schema node property live, re-validate instantly, and push a multi-tab Google Doc (<code>Definition</code> + page tabs) with one click.</p>
         </div>
       </div>
     </section>
@@ -155,7 +157,10 @@
       <div class="studio-grid">
         <!-- Left Sidebar: Google Doc Tabs -->
         <aside class="tabs-sidebar">
-          <div class="sidebar-title">Document Tabs</div>
+          <div class="sidebar-title">
+            <span>Document Tabs</span>
+            <span id="tabCounterPill" class="mini-pill">0</span>
+          </div>
           <div id="pageTabsList" class="page-tabs-list"></div>
         </aside>
 
@@ -169,46 +174,111 @@
             </div>
             <div class="view-switcher">
               <button class="view-tab active" data-view="graph">Knowledge Graph</button>
-              <button class="view-tab" data-view="code">JSON-LD Code</button>
-              <button class="view-tab" data-view="audit">Rich Snippet &amp; Audit</button>
+              <button class="view-tab" data-view="analytics">Analytics &amp; Matrix</button>
+              <button class="view-tab" data-view="code">JSON-LD &amp; Diff</button>
+              <button class="view-tab" data-view="audit">Rich Preview &amp; Audit</button>
             </div>
           </div>
 
-          <!-- View 1: Visual Knowledge Graph -->
+          <!-- View 1: Complex Interactive Knowledge Graph -->
           <div id="view-graph" class="stage-view active">
             <div class="graph-toolbar">
-              <div class="legend">
-                <span class="leg-dot" style="--c:#f59e0b"></span>Hotel / Business
-                <span class="leg-dot" style="--c:#38bdf8"></span>WebPage / WebSite
-                <span class="leg-dot" style="--c:#10b981"></span>Breadcrumb / List
-                <span class="leg-dot" style="--c:#a855f7"></span>FAQ / Venue / Gallery
+              <div class="graph-controls-left">
+                <div class="segmented">
+                  <button class="seg-btn active" data-layout="force">Force Constellation</button>
+                  <button class="seg-btn" data-layout="tree">Hierarchy Tree</button>
+                  <button class="seg-btn" data-layout="mesh">Site-Wide Mesh</button>
+                </div>
+                <label class="toggle-chip">
+                  <input type="checkbox" id="expandChildrenToggle" checked />
+                  <span>Expand Sub-Entities</span>
+                </label>
               </div>
-              <span class="graph-hint">Click any node to inspect its Schema.org properties</span>
+              <div class="graph-controls-right">
+                <button id="zoomInBtn" class="icon-btn" title="Zoom In">+</button>
+                <button id="zoomOutBtn" class="icon-btn" title="Zoom Out">−</button>
+                <button id="zoomResetBtn" class="icon-btn" title="Reset View">Fit</button>
+              </div>
             </div>
-            <div class="graph-wrap">
-              <svg id="graphSvg" viewBox="0 0 900 520" preserveAspectRatio="xMidYMid meet"></svg>
+            <div id="typeFilterBar" class="type-filter-bar"></div>
+            <div class="graph-wrap" id="graphWrap">
+              <svg id="graphSvg" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet"></svg>
+              <div class="graph-hud">
+                <span id="graphStatsHud">0 nodes • 0 edges</span>
+                <span>Drag nodes • Scroll/Zoom • Click to inspect &amp; edit</span>
+              </div>
             </div>
           </div>
 
-          <!-- View 2: JSON-LD Code -->
+          <!-- View 2: Analytics Radar & Coverage Matrix -->
+          <div id="view-analytics" class="stage-view">
+            <div class="analytics-grid">
+              <div class="analytics-card">
+                <div class="serp-label">6-Axis Schema Health Radar</div>
+                <div class="radar-wrap">
+                  <svg id="radarSvg" viewBox="0 0 360 320"></svg>
+                </div>
+                <div id="radarLegend" class="radar-metrics"></div>
+              </div>
+
+              <div class="analytics-card">
+                <div class="serp-label">Entity Type Distribution Across Site</div>
+                <div id="typeBarsList" class="type-bars-list"></div>
+              </div>
+
+              <div class="analytics-card full-span">
+                <div class="serp-label">Site-Wide Page × Entity Coverage Matrix</div>
+                <div id="coverageMatrixWrap" class="matrix-wrap"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- View 3: Syntax-Highlighted JSON-LD & Diff -->
           <div id="view-code" class="stage-view">
             <div class="code-toolbar">
-              <span id="codeStatusPill" class="code-valid-pill">Valid JSON-LD</span>
+              <div class="code-toolbar-left">
+                <span id="codeStatusPill" class="code-valid-pill">Valid JSON-LD</span>
+                <label class="toggle-chip">
+                  <input type="checkbox" id="diffModeToggle" />
+                  <span>Compare vs. Existing Live JSON-LD</span>
+                </label>
+              </div>
               <button id="copyScriptBtn" class="btn btn-ghost btn-sm" type="button">Copy &lt;script&gt; Tag</button>
             </div>
-            <pre id="codeBlock" class="code-block"></pre>
+            <div id="codeSingleWrap">
+              <pre id="codeBlock" class="code-block"></pre>
+            </div>
+            <div id="codeDiffWrap" class="code-diff-grid hidden">
+              <div class="diff-pane">
+                <div class="diff-pane-head warn">Existing Live Page JSON-LD</div>
+                <pre id="existingCodeBlock" class="code-block"></pre>
+              </div>
+              <div class="diff-pane">
+                <div class="diff-pane-head ok">Generated Optimized @graph</div>
+                <pre id="generatedCodeBlock" class="code-block"></pre>
+              </div>
+            </div>
           </div>
 
-          <!-- View 3: Rich Snippet & Audit -->
+          <!-- View 4: Rich Preview & Audit -->
           <div id="view-audit" class="stage-view">
             <div class="audit-layout">
               <div class="serp-card">
-                <div class="serp-label">Simulated Google Search Rich Result</div>
-                <div id="serpBreadcrumb" class="serp-url"></div>
-                <div id="serpTitle" class="serp-title"></div>
-                <div id="serpDesc" class="serp-desc"></div>
-                <div id="serpChips" class="serp-chips"></div>
-                <div id="serpFaqs" class="serp-faqs"></div>
+                <div class="serp-head-row">
+                  <div class="serp-label" style="margin:0">Rich Result &amp; AI Search Preview</div>
+                  <div class="segmented">
+                    <button class="serp-mode-btn active" data-serp="desktop">Google Desktop</button>
+                    <button class="serp-mode-btn" data-serp="mobile">Google Mobile</button>
+                    <button class="serp-mode-btn" data-serp="ai">AI Knowledge Card</button>
+                  </div>
+                </div>
+                <div id="serpPreviewBox" class="serp-preview-box">
+                  <div id="serpBreadcrumb" class="serp-url"></div>
+                  <div id="serpTitle" class="serp-title"></div>
+                  <div id="serpDesc" class="serp-desc"></div>
+                  <div id="serpChips" class="serp-chips"></div>
+                  <div id="serpFaqs" class="serp-faqs"></div>
+                </div>
               </div>
 
               <div class="comparison-card">
@@ -233,11 +303,14 @@
           </div>
         </div>
 
-        <!-- Right Drawer: Node Inspector -->
+        <!-- Right Drawer: Live Entity Inspector & Editor -->
         <aside class="inspector-panel">
-          <div class="sidebar-title">Entity Inspector</div>
+          <div class="sidebar-title">
+            <span>Entity Inspector &amp; Editor</span>
+            <span id="inspEdgeCount" class="mini-pill">0 links</span>
+          </div>
           <div id="inspectorContent" class="inspector-content">
-            <p class="inspector-empty">Select a node in the Knowledge Graph to inspect its <code>@id</code>, <code>@type</code>, and structured properties.</p>
+            <p class="inspector-empty">Select any node in the Knowledge Graph to inspect its <code>@id</code>, connections, and live-edit fields.</p>
           </div>
         </aside>
       </div>

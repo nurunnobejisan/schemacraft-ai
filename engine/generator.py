@@ -520,6 +520,7 @@ def generate_page_schema(profile: SiteProfile, page: PageExtract) -> PageSchemaR
         checks=checks,
         existing_types=existing_types,
         generated_types=generated_types,
+        existing_jsonld=page.existing_jsonld,
         graph_nodes=nodes,
         graph_edges=edges,
     )
