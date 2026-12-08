@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SchemaCraft AI — Animated Schema.org @graph &amp; Knowledge Graph Engine</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/landing.css" />
+</head>
+<body>
+  <canvas id="constellationCanvas"></canvas>
+  <div class="aurora aurora-1"></div>
+  <div class="aurora aurora-2"></div>
+  <div class="aurora aurora-3"></div>
+  <div class="scanlines"></div>
+
+  <!-- Navbar -->
+  <header class="nav-wrap">
+    <nav class="nav">
+      <a href="/" class="nav-brand">
+        <span class="nav-logo">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+            <circle cx="12" cy="4.5" r="2.2"></circle>
+            <circle cx="4.5" cy="18.5" r="2.2"></circle>
+            <circle cx="19.5" cy="18.5" r="2.2"></circle>
+            <circle cx="12" cy="13" r="1.8"></circle>
+            <path d="M12 6.7v4.5M10.4 14.1l-4.4 3.3M13.6 14.1l4.4 3.3M6.7 18.5h10.6"></path>
+          </svg>
+        </span>
+        <span class="nav-title">SchemaCraft AI</span>
+      </a>
+
+      <div class="nav-links">
+        <a href="#pipeline">Pipeline</a>
+        <a href="#showcase">Visual Engine</a>
+        <a href="#features">Capabilities</a>
+        <a href="https://github.com/nurunnobejisan/schemacraft-ai" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </div>
+
+      <div class="nav-cta">
+        <a href="/studio" class="btn-glow">
+          <span>Launch Studio</span>
+          <span class="btn-arrow">→</span>
+        </a>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Hero Section -->
+  <section class="hero">
+    <div class="hero-inner">
+      <div class="hero-copy reveal">
+        <div class="eyebrow">
+          <span class="pulse-dot"></span>
+          <span>SCHEMA.ORG @GRAPH ENGINE • OPEN SOURCE</span>
+        </div>
+
+        <h1>
+          Turn Any Website Into<br />
+          <span class="gradient-text">Living Knowledge Graphs</span><br />
+          &amp; Multi-Tab Schema Docs
+        </h1>
+
+        <p class="hero-sub">
+          Drop any hospitality, dining, or business URL. SchemaCraft AI crawls sitemaps, AJAX venues, FAQs &amp; galleries, synthesizes interconnected JSON-LD <code>@graph</code> nodes, visualizes every <code>@id</code> link in 3D motion, and exports directly to Google Docs.
+        </p>
+
+        <!-- Quick Launch Form -->
+        <form id="heroQuickForm" class="hero-launch-bar">
+          <div class="input-ring">
+            <input id="heroUrlInput" type="text" placeholder="https://maisonmetier.com/ or https://hotelteatro.com/" value="https://maisonmetier.com/" />
+            <button type="submit" class="btn-launch">
+              <span>Visualize Now</span>
+              <span class="shine"></span>
+            </button>
+          </div>
+          <div class="hero-presets">
+            <span>Try:</span>
+            <button type="button" class="mini-preset" data-u="https://maisonmetier.com/amenities-experiences/,https://maisonmetier.com/explore/,https://maisonmetier.com/private-events/,https://maisonmetier.com/gallery/">Maison Métier (4 pages)</button>
+            <button type="button" class="mini-preset" data-u="https://hotelteatro.com/">Hotel Teatro</button>
+            <button type="button" class="mini-preset" data-u="https://sopranarooftop.com/">Soprana Rooftop</button>
+          </div>
+        </form>
+
+        <!-- Live Animated Counters -->
+        <div class="hero-stats">
+          <div class="stat-pill">
+            <div class="stat-val" data-count="100" data-suffix="/100">0/100</div>
+            <div class="stat-lbl">Schema Health</div>
+          </div>
+          <div class="stat-pill">
+            <div class="stat-val" data-count="29" data-suffix="+">0+</div>
+            <div class="stat-lbl">Entities / Page</div>
+          </div>
+          <div class="stat-pill">
+            <div class="stat-val" data-count="3" data-suffix=" Modes">0 Modes</div>
+            <div class="stat-lbl">Graph Physics</div>
+          </div>
+          <div class="stat-pill">
+            <div class="stat-val" data-count="1" data-suffix="-Click">0-Click</div>
+            <div class="stat-lbl">Google Docs Sync</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3D Perspective Interactive Graph Stage -->
+      <div class="hero-stage-wrap reveal">
+        <div id="heroTiltCard" class="hero-stage-card">
+          <div class="stage-chrome">
+            <div class="dots"><i></i><i></i><i></i></div>
+            <div class="stage-url">live-graph://maisonmetier.com/@graph</div>
+            <div class="live-badge"><span class="pulse-dot sm"></span>STREAMING</div>
+          </div>
+
+          <div class="stage-body">
+            <svg id="heroGraphSvg" viewBox="0 0 600 400" class="hero-graph-svg"></svg>
+
+            <div class="live-terminal">
+              <div class="term-head">
+                <span>&lt;script type="application/ld+json"&gt;</span>
+                <span class="term-status">VALIDATED • 0 ERRORS</span>
+              </div>
+              <pre id="typewriterCode" class="term-code"></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Animated 4-Stage Pipeline -->
+  <section id="pipeline" class="section">
+    <div class="section-head reveal">
+      <div class="section-kicker">AUTONOMOUS ARCHITECTURE</div>
+      <h2>From Raw HTML to Validated Google Docs in Four Pulses</h2>
+      <p>Every stage fires asynchronously with real-time schema verification and <code>@id</code> graph binding.</p>
+    </div>
+
+    <div class="pipeline-track reveal">
+      <svg class="pipeline-beams" viewBox="0 0 1200 120" preserveAspectRatio="none">
+        <path id="beamPath1" d="M 140 60 C 260 60, 310 60, 440 60" class="beam-line" />
+        <path id="beamPath2" d="M 460 60 C 580 60, 630 60, 760 60" class="beam-line" />
+        <path id="beamPath3" d="M 780 60 C 900 60, 950 60, 1080 60" class="beam-line" />
+        <circle r="5" fill="#38bdf8" class="beam-orb">
+          <animateMotion dur="2.6s" repeatCount="indefinite" path="M 140 60 L 1080 60" />
+        </circle>
+        <circle r="4" fill="#f59e0b" class="beam-orb">
+          <animateMotion dur="2.6s" begin="1.3s" repeatCount="indefinite" path="M 140 60 L 1080 60" />
+        </circle>
+      </svg>
+
+      <div class="pipe-grid">
+        <article class="pipe-card" data-step="01">
+          <div class="pipe-num">01</div>
+          <h3>Sitemap &amp; Redirect Crawl</h3>
+          <p>Resolves 301 canonicals, inspects XML sitemaps, navigation menus, and WordPress/Elementor AJAX endpoints concurrently.</p>
+          <div class="pipe-tag">httpx + lxml</div>
+        </article>
+        <article class="pipe-card" data-step="02">
+          <div class="pipe-num">02</div>
+          <h3>Deep Entity Extraction</h3>
+          <p>Harvests NAP, GeoCoordinates, FAQs, room square footage, EventVenues, menus, offers, and gallery photography.</p>
+          <div class="pipe-tag">FAQ + Venue + Room</div>
+        </article>
+        <article class="pipe-card" data-step="03">
+          <div class="pipe-num">03</div>
+          <h3>@graph Synthesis &amp; Audit</h3>
+          <p>Builds cross-referenced Schema.org graphs and validates every <code>@id</code> link, JSON syntax, and Rich Result field.</p>
+          <div class="pipe-tag">100/100 Validator</div>
+        </article>
+        <article class="pipe-card" data-step="04">
+          <div class="pipe-num">04</div>
+          <h3>Visual Studio &amp; Google Docs</h3>
+          <p>Inspect interactive physics graphs, radar matrices, and push straight into a formatted multi-tab Google Doc.</p>
+          <div class="pipe-tag">gdocs Batch API</div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Interactive Animated Showcase Switcher -->
+  <section id="showcase" class="section">
+    <div class="section-head reveal">
+      <div class="section-kicker">MULTI-DIMENSIONAL VISUALS</div>
+      <h2>Inspect Every Layer Before You Deploy</h2>
+    </div>
+
+    <div class="showcase-shell reveal">
+      <div class="showcase-tabs">
+        <button class="sc-tab active" data-sc="gdoc">
+          <span class="sc-icon">📄</span>
+          <div>
+            <strong>Multi-Tab Google Doc</strong>
+            <small>Definition + Page Schema tabs</small>
+          </div>
+        </button>
+        <button class="sc-tab" data-sc="radar">
+          <span class="sc-icon">🕸️</span>
+          <div>
+            <strong>6-Axis Radar &amp; Matrix</strong>
+            <small>Site-wide entity coverage</small>
+          </div>
+        </button>
+        <button class="sc-tab" data-sc="serp">
+          <span class="sc-icon">✨</span>
+          <div>
+            <strong>Rich Snippet &amp; AI Card</strong>
+            <small>Desktop, Mobile &amp; AI Overviews</small>
+          </div>
+        </button>
+      </div>
+
+      <div class="showcase-stage">
+        <!-- Mode A: Google Doc Simulation -->
+        <div id="sc-gdoc" class="sc-panel active">
+          <div class="mock-gdoc">
+            <div class="mock-gdoc-sidebar">
+              <div class="mock-tab active" data-mtab="amen">Amenities &amp; Experiences</div>
+              <div class="mock-tab" data-mtab="expl">Explore Page Schema</div>
+              <div class="mock-tab" data-mtab="priv">Private Events Schema</div>
+              <div class="mock-tab" data-mtab="gal">Gallery Page Schema</div>
+            </div>
+            <div class="mock-gdoc-body">
+              <div class="mock-doc-h1" id="mockDocTitle">Amenities &amp; Experiences Page Schema</div>
+              <div class="mock-doc-url" id="mockDocUrl">URL: https://maisonmetier.com/amenities-experiences/</div>
+              <pre class="mock-doc-code" id="mockDocCode"></pre>
+            </div>
+          </div>
+        </div>
+
+        <!-- Mode B: Animated Radar -->
+        <div id="sc-radar" class="sc-panel">
+          <div class="mock-radar-grid">
+            <svg id="showcaseRadarSvg" viewBox="0 0 380 320"></svg>
+            <div class="radar-bullets">
+              <div class="rb-item"><span>JSON Syntax &amp; Straight Quotes</span><strong class="ok">100%</strong></div>
+              <div class="rb-item"><span>@id Graph Cross-References</span><strong class="ok">100%</strong></div>
+              <div class="rb-item"><span>NAP, GeoCoordinates &amp; Maps</span><strong class="ok">100%</strong></div>
+              <div class="rb-item"><span>Rich Entities (FAQ / Venue / Gallery)</span><strong class="ok">100%</strong></div>
+              <div class="rb-item"><span>Media &amp; ImageObject Captions</span><strong class="ok">100%</strong></div>
+              <div class="rb-item"><span>ReserveAction &amp; QuoteAction CTAs</span><strong class="ok">100%</strong></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Mode C: Rich Snippet Morph -->
+        <div id="sc-serp" class="sc-panel">
+          <div class="mock-serp">
+            <div class="ms-url">https://maisonmetier.com › amenities-experiences</div>
+            <div class="ms-title">Pet Friendly Hotels New Orleans - Maison Métier</div>
+            <div class="ms-desc">Stay at Maison Métier, a pet-friendly hotel in New Orleans with morning coffee delivery, evening wine &amp; charcuterie, a fitness center, and rooftop pool access.</div>
+            <div class="ms-badges">
+              <span>★ One MICHELIN Key</span>
+              <span>$$$$ Luxury</span>
+              <span>67 Rooms &amp; Suites</span>
+              <span>546 Carondelet St, New Orleans, LA</span>
+            </div>
+            <div class="ms-faq">
+              <div class="ms-q">▾ What complimentary services are available during my stay?</div>
+              <div class="ms-a">Morning Coffee Delivered, Afternoon Iced Tea Service, and Evening Wine &amp; Charcuterie (6–8 p.m.) in the Living Room.</div>
+              <div class="ms-q">▾ Does the hotel have a fitness center or pool?</div>
+              <div class="ms-a">Guests receive Wellness Access to sister property The Barnett's fitness center and rooftop pool with prior reservation.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Bento Capabilities -->
+  <section id="features" class="section">
+    <div class="bento-grid reveal">
+      <div class="bento-card span-2">
+        <div class="bento-tag">PHYSICS ENGINE</div>
+        <h3>Force Constellation, Hierarchy Tree &amp; Site-Wide Mesh</h3>
+        <p>Drag any entity in real time, zoom &amp; pan infinitely, explode <code>ItemList</code> / <code>FAQPage</code> / <code>ImageGallery</code> sub-entities, and isolate 1-hop neighborhoods across your entire website.</p>
+      </div>
+      <div class="bento-card">
+        <div class="bento-tag amber">AJAX DISCOVERY</div>
+        <h3>WordPress &amp; Dynamic Tabs</h3>
+        <p>Automatically detects hidden <code>admin-ajax.php</code> venue tabs and dynamic sliders that standard scrapers miss.</p>
+      </div>
+      <div class="bento-card">
+        <div class="bento-tag emerald">LIVE EDITOR</div>
+        <h3>In-Place Node Editing</h3>
+        <p>Modify entity names or descriptions directly in the Inspector and re-compute your validation score instantaneously.</p>
+      </div>
+      <div class="bento-card span-2">
+        <div class="bento-tag violet">OPEN SOURCE CLI &amp; API</div>
+        <h3>Deploy Anywhere in Seconds</h3>
+        <pre class="cli-snippet">git clone https://github.com/nurunnobejisan/schemacraft-ai.git
+cd schemacraft-ai && pip install -r requirements.txt
+python3 app.py --host 127.0.0.1 --port 8090</pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer CTA -->
+  <footer class="footer-cta reveal">
+    <h2>Ready to Map Your Entire Website?</h2>
+    <p>Launch the interactive SchemaCraft AI Studio or explore the source on GitHub.</p>
+    <div class="footer-btns">
+      <a href="/studio" class="btn-glow lg">Open Interactive Studio →</a>
+      <a href="https://github.com/nurunnobejisan/schemacraft-ai" target="_blank" rel="noopener noreferrer" class="btn-outline lg">View on GitHub</a>
+    </div>
+  </footer>
+
+  <script src="/static/landing.js"></script>
+</body>
+</html>

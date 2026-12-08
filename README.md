@@ -16,7 +16,7 @@ pip install -r requirements.txt
 python3 app.py --host 127.0.0.1 --port 8090
 ```
 
-Open `http://127.0.0.1:8090` in your browser.
+Open `http://127.0.0.1:8090/` for the **Animated Product Showcase** or `http://127.0.0.1:8090/studio` for the **Interactive Knowledge Graph Studio**.
 
 ### Headless CLI Mode
 

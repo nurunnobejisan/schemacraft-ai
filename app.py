@@ -49,6 +49,11 @@ class ValidateRequest(BaseModel):
 
 @app.get("/")
 async def index() -> FileResponse:
+    return FileResponse(str(STATIC_DIR / "landing.html"))
+
+
+@app.get("/studio")
+async def studio() -> FileResponse:
     return FileResponse(str(STATIC_DIR / "index.html"))
 
 

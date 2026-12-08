@@ -128,6 +128,14 @@ async function init() {
   el("closeModalBtn").addEventListener("click", () => el("validatorModal").classList.add("hidden"));
   el("closeModalBackdrop").addEventListener("click", () => el("validatorModal").classList.add("hidden"));
   el("runSandboxBtn").addEventListener("click", runSandboxValidation);
+
+  // Auto-launch if ?urls=... was passed from the landing page
+  const params = new URLSearchParams(window.location.search);
+  const prefill = params.get("urls");
+  if (prefill && prefill.trim()) {
+    el("urlsInput").value = prefill.split(",").map((s) => s.trim()).filter(Boolean).join("\n");
+    await runAnalysis();
+  }
 }
 
 async function runAnalysis() {
