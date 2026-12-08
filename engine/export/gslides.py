@@ -149,7 +149,7 @@ def export_to_google_slides(
                 tmp / f"s{idx}_bv.png",
             )
 
-            a_rrt = render_rich_results_card_png(summary["after_audit"], tmp / f"s{idx}_ar.png")
+            a_rrt = render_rich_results_card_png(summary["after_audit"], tmp / f"s{idx}_ar.png", is_after=True)
             a_val = render_schema_validator_card_png(
                 page.schema_obj,
                 page.canonical_url,

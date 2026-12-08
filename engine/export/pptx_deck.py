@@ -314,7 +314,7 @@ def export_before_after_pptx(
                 validator_png=b_val,
             )
 
-            a_rrt = render_rich_results_card_png(summary["after_audit"], tmp / f"p{idx}_a_rrt.png")
+            a_rrt = render_rich_results_card_png(summary["after_audit"], tmp / f"p{idx}_a_rrt.png", is_after=True)
             a_val = render_schema_validator_card_png(page.schema_obj, page.canonical_url, tmp / f"p{idx}_a_val.png")
             _add_comparison_slide(
                 prs,
@@ -370,7 +370,32 @@ def render_before_after_ppt_html(
     slide_names = assign_unique_slide_names(analysis.pages)
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp = Path(tmpdir)
-        def_diag_uri = png_to_data_uri(render_definition_diagram_png(tmp / "def_hub.png"))
+        svg_hub = """<svg viewBox="0 0 460 260" xmlns="http://www.w3.org/2000/svg" class="def-hub" aria-label="Schema Hub Diagram">
+  <g stroke="#2b5b75" stroke-width="2.5">
+    <line x1="230" y1="92" x2="230" y2="54" />
+    <line x1="274" y1="126" x2="318" y2="112" />
+    <line x1="258" y1="176" x2="292" y2="210" />
+    <line x1="202" y1="176" x2="168" y2="210" />
+    <line x1="186" y1="126" x2="142" y2="112" />
+  </g>
+  <circle cx="230" cy="140" r="46" fill="#ffffff" stroke="#2b5b75" stroke-width="3" />
+  <text x="230" y="146" text-anchor="middle" font-family="Lato, Arial, sans-serif" font-size="16" font-weight="800" fill="#1a1a1a">SCHEMA</text>
+  <rect x="174" y="14" width="112" height="40" rx="5" fill="#356884" />
+  <text x="230" y="31" text-anchor="middle" font-family="Lato, Arial, sans-serif" font-size="11" font-weight="700" fill="#ffffff">Rich results</text>
+  <text x="230" y="45" text-anchor="middle" font-family="Lato, Arial, sans-serif" font-size="11" font-weight="700" fill="#ffffff">in Google</text>
+  <rect x="318" y="88" width="114" height="40" rx="5" fill="#356884" />
+  <text x="375" y="105" text-anchor="middle" font-family="Lato, Arial, sans-serif" font-size="11" font-weight="700" fill="#ffffff">Improved</text>
+  <text x="375" y="119" text-anchor="middle" font-family="Lato, Arial, sans-serif" font-size="11" font-weight="700" fill="#ffffff">local SEO</text>
+  <rect x="278" y="206" width="116" height="40" rx="5" fill="#356884" />
+  <text x="336" y="223" text-anchor="middle" font-family="Lato, Arial, sans-serif" font-size="11" font-weight="700" fill="#ffffff">Higher search</text>
+  <text x="336" y="237" text-anchor="middle" font-family="Lato, Arial, sans-serif" font-size="11" font-weight="700" fill="#ffffff">visibility</text>
+  <rect x="66" y="206" width="116" height="40" rx="5" fill="#356884" />
+  <text x="124" y="223" text-anchor="middle" font-family="Lato, Arial, sans-serif" font-size="11" font-weight="700" fill="#ffffff">Voice &amp; AI</text>
+  <text x="124" y="237" text-anchor="middle" font-family="Lato, Arial, sans-serif" font-size="11" font-weight="700" fill="#ffffff">search ready</text>
+  <rect x="28" y="88" width="114" height="40" rx="5" fill="#356884" />
+  <text x="85" y="105" text-anchor="middle" font-family="Lato, Arial, sans-serif" font-size="11" font-weight="700" fill="#ffffff">Trust and</text>
+  <text x="85" y="119" text-anchor="middle" font-family="Lato, Arial, sans-serif" font-size="11" font-weight="700" fill="#ffffff">credibility</text>
+</svg>"""
 
         slides_html: List[str] = [
             f"<section class='slide cover'>"
@@ -391,7 +416,7 @@ def render_before_after_ppt_html(
             f"<li>Voice &amp; AI search optimization</li>"
             f"<li>Trust and credibility</li>"
             f"</ul></div>"
-            f"<img class='def-hub' src='{def_diag_uri}' alt='Schema Hub Diagram' />"
+            f"{svg_hub}"
             f"</div>"
             f"</section>",
         ]
@@ -402,7 +427,7 @@ def render_before_after_ppt_html(
 
             b_rrt = png_to_data_uri(render_rich_results_card_png(summary["before_audit"], tmp / f"h_{idx}_br.png"))
             b_val = png_to_data_uri(render_schema_validator_card_png(summary["before_payload"], page.canonical_url, tmp / f"h_{idx}_bv.png"))
-            a_rrt = png_to_data_uri(render_rich_results_card_png(summary["after_audit"], tmp / f"h_{idx}_ar.png"))
+            a_rrt = png_to_data_uri(render_rich_results_card_png(summary["after_audit"], tmp / f"h_{idx}_ar.png", is_after=True))
             a_val = png_to_data_uri(render_schema_validator_card_png(page.schema_obj, page.canonical_url, tmp / f"h_{idx}_av.png"))
 
             for mode_label, body_txt, href, rrt_img, val_img in [
@@ -433,7 +458,7 @@ def render_before_after_ppt_html(
 <meta charset="UTF-8" />
 <title>{esc(title)}</title>
 <style>
-  body {{ margin: 28px auto; background: #e8eaed; font-family: Lato, Arial, sans-serif; color: #111111; max-width: 1000px; padding: 0 16px; }}
+  body {{ margin: 28px auto; background: #e8eaed; font-family: Lato, Arial, sans-serif; color: #111111; max-width: 1000px; padding: 0 16px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }}
   .slide {{ background: #ffffff; aspect-ratio: 16 / 9; padding: 20px 24px; margin-bottom: 24px; box-shadow: 0 4px 20px rgba(0,0,0,0.12); box-sizing: border-box; page-break-after: always; display: flex; flex-direction: column; overflow: hidden; }}
   .slide.cover {{ background: #462b7a; color: #ffffff; justify-content: center; padding: 48px 56px; }}
   .slide.cover.center {{ align-items: center; text-align: center; }}

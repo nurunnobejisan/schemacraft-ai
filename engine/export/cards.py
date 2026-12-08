@@ -1,4 +1,4 @@
-"""Shared Before/After audit summarizer and pixel-clean Rich Results / Schema.org PNG card renderer."""
+"""Shared Before/After audit summarizer and sharp, high-legibility Rich Results / Schema.org PNG cards."""
 
 from __future__ import annotations
 
@@ -53,15 +53,23 @@ def _load_font(size: int, *, bold: bool = False) -> ImageFont.ImageFont:
 
 
 def clean_slide_page_name(tab_title: str) -> str:
-    """Convert 'Rooms & Suites Page Schema' into 'Rooms & Suites page'."""
+    """Convert 'Rooms & Suites Page Schema' into 'Rooms & Suites Page'."""
     name = (tab_title or "Page Schema").strip()
     if name.lower().endswith(" schema"):
         name = name[:-7].strip()
     return name or "Page"
 
 
+def _truncate_clean_words(text: str, max_len: int = 46) -> str:
+    cleaned = " ".join((text or "").split()).strip()
+    if len(cleaned) <= max_len:
+        return cleaned
+    cut = cleaned[:max_len].rsplit(" ", 1)[0].strip()
+    return cut if len(cut) >= 12 else cleaned[:max_len].strip()
+
+
 def assign_unique_slide_names(pages: List[PageSchemaResult]) -> List[str]:
-    """Ensure every Before/After slide pair gets a distinct, human-readable title."""
+    """Ensure every Before/After slide pair gets a distinct, word-clean human title."""
     base_names = [clean_slide_page_name(p.tab_title) for p in pages]
     counts = Counter(base_names)
     resolved: List[str] = []
@@ -69,7 +77,7 @@ def assign_unique_slide_names(pages: List[PageSchemaResult]) -> List[str]:
 
     for page, base in zip(pages, base_names):
         if counts[base] <= 1:
-            candidate = base
+            candidate = _truncate_clean_words(base, 48)
         else:
             raw_title = (page.title or "").strip()
             for sep in (" | ", " – ", " - "):
@@ -81,7 +89,7 @@ def assign_unique_slide_names(pages: List[PageSchemaResult]) -> List[str]:
             if not raw_title or len(raw_title) < 4:
                 slug = urlparse(page.canonical_url).path.strip("/").split("/")[-1]
                 raw_title = slug.replace("-", " ").replace("_", " ").title() or base
-            candidate = raw_title[:56].rstrip()
+            candidate = _truncate_clean_words(raw_title, 46)
         seen[candidate] += 1
         if seen[candidate] > 1:
             candidate = f"{candidate} ({seen[candidate]})"
@@ -127,7 +135,7 @@ def summarize_before_after(page: PageSchemaResult, slide_name: str = "") -> Dict
     if not existing_types:
         before_summary = (
             f"No existing schema markup detected on {page.canonical_url}, with missing entity details, "
-            f"{ctype} attributes, and breadcrumb graph links; the schema is attached [here]"
+            f"{ctype.lower()} attributes, and breadcrumb graph links; the schema is attached [here]"
         )
     elif existing_types == ["BreadcrumbList"] or (len(existing_types) <= 2 and "BreadcrumbList" in existing_types):
         missing_names = ", ".join(m.field for m in page.needs_input[:3]) or f"structured {ctype.lower()} details"
@@ -181,46 +189,45 @@ def _fmt_count_label(count: int, singular: str, plural: str) -> str:
 
 
 def render_definition_diagram_png(out_path: Path, *, width: int = 860, height: int = 480) -> Path:
-    """Render the clean SCHEMA central hub & 5 spokes illustration matching Slide 2."""
-    img = Image.new("RGB", (width, height), "#FFFFFF")
+    """Render an anti-aliased (2x supersampled) SCHEMA hub & 5 spokes diagram with centered text."""
+    scale = 2
+    W, H = width * scale, height * scale
+    img = Image.new("RGB", (W, H), "#FFFFFF")
     draw = ImageDraw.Draw(img)
-    font_hub = _load_font(28, bold=True)
-    font_pill = _load_font(16, bold=True)
+    font_hub = _load_font(26 * scale, bold=True)
+    font_pill = _load_font(15 * scale, bold=True)
 
-    cx, cy = width // 2, height // 2 + 24
-    r_hub = 88
+    cx, cy = W // 2, H // 2 + 12 * scale
+    r_hub = 84 * scale
 
     spokes = [
-        (0, -150, "Rich results\nin Google"),
-        (185, -45, "Improved\nlocal SEO"),
-        (135, 130, "Higher search\nvisibility"),
-        (-135, 130, "Voice & AI\nsearch ready"),
-        (-185, -45, "Trust and\ncredibility"),
+        (0, -148 * scale, "Rich results\nin Google"),
+        (196 * scale, -44 * scale, "Improved\nlocal SEO"),
+        (140 * scale, 134 * scale, "Higher search\nvisibility"),
+        (-140 * scale, 134 * scale, "Voice & AI\nsearch ready"),
+        (-196 * scale, -44 * scale, "Trust and\ncredibility"),
     ]
 
     for dx, dy, label in spokes:
         tx, ty = cx + dx, cy + dy
         ang = math.atan2(ty - cy, tx - cx)
-        sx = int(cx + (r_hub + 6) * math.cos(ang))
-        sy = int(cy + (r_hub + 6) * math.sin(ang))
-        ex = int(tx - 68 * math.cos(ang))
-        ey = int(ty - 32 * math.sin(ang))
-        draw.line([(sx, sy), (ex, ey)], fill="#2B5B75", width=3)
+        sx = int(cx + (r_hub + 6 * scale) * math.cos(ang))
+        sy = int(cy + (r_hub + 6 * scale) * math.sin(ang))
+        ex = int(tx - 66 * scale * math.cos(ang))
+        ey = int(ty - 28 * scale * math.sin(ang))
+        draw.line([(sx, sy), (ex, ey)], fill="#2B5B75", width=3 * scale)
 
-        # Pill box
-        bw, bh = 176, 56
+        bw, bh = 178 * scale, 56 * scale
         x0, y0, x1, y1 = tx - bw // 2, ty - bh // 2, tx + bw // 2, ty + bh // 2
-        draw.rounded_rectangle([(x0, y0), (x1, y1)], radius=6, fill="#356884")
-        lines = label.split("\n")
-        for li, line in enumerate(lines):
-            draw.text((x0 + 18, y0 + 9 + li * 20), line, fill="#FFFFFF", font=font_pill)
+        draw.rounded_rectangle([(x0, y0), (x1, y1)], radius=8 * scale, fill="#356884")
+        draw.multiline_text((tx, ty), label, fill="#FFFFFF", font=font_pill, anchor="mm", align="center", spacing=6 * scale)
 
-    # Central SCHEMA circle
-    draw.ellipse([(cx - r_hub, cy - r_hub), (cx + r_hub, cy + r_hub)], fill="#FFFFFF", outline="#2B5B75", width=4)
-    draw.text((cx - 58, cy - 16), "SCHEMA", fill="#1A1A1A", font=font_hub)
+    draw.ellipse([(cx - r_hub, cy - r_hub), (cx + r_hub, cy + r_hub)], fill="#FFFFFF", outline="#2B5B75", width=4 * scale)
+    draw.text((cx, cy), "SCHEMA", fill="#1A1A1A", font=font_hub, anchor="mm")
 
+    final_img = img.resize((width, height), Image.Resampling.LANCZOS)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    img.save(out_path, format="PNG")
+    final_img.save(out_path, format="PNG")
     return out_path
 
 
@@ -228,68 +235,77 @@ def render_rich_results_card_png(
     audit: Dict[str, Any],
     out_path: Path,
     *,
-    width: int = 1280,
+    is_after: bool = False,
+    width: int = 760,
 ) -> Path:
-    """Render an edge-clean Google Rich Results Test scorecard PNG (no harsh outer double box)."""
+    """Render a legible, bold-proportioned Rich Results Test scorecard matching Google's UI screenshots."""
     rows = _aggregate_detections_for_card(audit.get("detections") or [])
-    row_h = 84
-    pad_y = 8
-    height = max(144, pad_y * 2 + (len(rows) * row_h if rows else 120))
+    row_h = 56
+    pad_y = 6
+    height = max(106, pad_y * 2 + (len(rows) * row_h if rows else 94))
 
-    img = Image.new("RGB", (width, height), "#FFFFFF")
+    scale = 2
+    W, H = width * scale, height * scale
+    img = Image.new("RGB", (W, H), "#FFFFFF")
     draw = ImageDraw.Draw(img)
-    font_title = _load_font(27, bold=False)
-    font_sub = _load_font(22, bold=False)
-    font_warn = _load_font(19, bold=False)
+    font_title = _load_font(17 * scale, bold=False)
+    font_sub = _load_font(15 * scale, bold=False)
+    font_warn = _load_font(13 * scale, bold=False)
 
     if not rows:
-        draw.line([(16, 4), (width - 16, 4)], fill="#E8EAED", width=2)
-        draw.ellipse([(32, 34), (72, 74)], outline="#5F6368", width=4)
-        draw.text((48, 39), "i", fill="#5F6368", font=font_title)
-        draw.text((96, 36), "No items detected", fill="#202124", font=font_title)
-        draw.text((96, 76), "Page does not contain Rich Result structured data yet.", fill="#5F6368", font=font_sub)
-        draw.line([(16, height - 4), (width - 16, height - 4)], fill="#E8EAED", width=2)
+        draw.line([(12 * scale, 3 * scale), (W - 12 * scale, 3 * scale)], fill="#E0E0E0", width=2)
+        draw.ellipse([(22 * scale, 26 * scale), (52 * scale, 56 * scale)], outline="#5F6368", width=3 * scale)
+        draw.text((37 * scale, 41 * scale), "i", fill="#5F6368", font=font_title, anchor="mm")
+        draw.text((70 * scale, 34 * scale), "No items detected", fill="#202124", font=font_title, anchor="lm")
+        draw.text((70 * scale, 64 * scale), "Page does not contain Rich Result structured data yet.", fill="#5F6368", font=font_sub, anchor="lm")
+        draw.line([(12 * scale, H - 3 * scale), (W - 12 * scale, H - 3 * scale)], fill="#E0E0E0", width=2)
     else:
         for idx, row in enumerate(rows):
-            y0 = pad_y + idx * row_h
-            draw.line([(16, y0), (width - 16, y0)], fill="#E8EAED", width=2)
-            cy = y0 + row_h // 2
-            cx = 46
+            y0 = (pad_y + idx * row_h) * scale
+            draw.line([(12 * scale, y0), (W - 12 * scale, y0)], fill="#E0E0E0", width=2)
+            cy = y0 + (row_h * scale) // 2
+            cx = 34 * scale
+            r = 12 * scale
             if row["has_errors"]:
-                draw.ellipse([(cx - 17, cy - 17), (cx + 17, cy + 17)], fill="#D93025")
-                draw.text((cx - 5, cy - 16), "!", fill="#FFFFFF", font=font_title)
+                draw.ellipse([(cx - r, cy - r), (cx + r, cy + r)], fill="#D93025")
+                draw.text((cx, cy), "!", fill="#FFFFFF", font=font_title, anchor="mm")
             else:
-                draw.ellipse([(cx - 17, cy - 17), (cx + 17, cy + 17)], fill="#1E8E3E")
-                draw.line([(cx - 8, cy), (cx - 2, cy + 7), (cx + 9, cy - 7)], fill="#FFFFFF", width=4)
+                draw.ellipse([(cx - r, cy - r), (cx + r, cy + r)], fill="#1E8E3E")
+                draw.line(
+                    [(cx - 5 * scale, cy), (cx - 1 * scale, cy + 5 * scale), (cx + 6 * scale, cy - 5 * scale)],
+                    fill="#FFFFFF",
+                    width=3 * scale,
+                )
 
-            draw.text((88, cy - 15), row["feature"], fill="#202124", font=font_title)
+            draw.text((62 * scale, cy), row["feature"], fill="#202124", font=font_title, anchor="lm")
 
             cnt = row["count"]
             noun = "item" if cnt == 1 else "items"
+            show_warn = (not is_after) and row["has_warnings"] and not row["has_errors"]
             status_txt = f"{cnt} invalid {noun}" if row["has_errors"] else f"{cnt} valid {noun} detected"
-            text_y = cy - 25 if (row["has_warnings"] or row["has_errors"]) else cy - 13
-            draw.text((610, text_y), status_txt, fill="#202124", font=font_sub)
+            status_y = (cy - 10 * scale) if (row["has_errors"] or show_warn) else cy
+            draw.text((345 * scale, status_y), status_txt, fill="#202124", font=font_sub, anchor="lm")
 
             if row["has_errors"]:
-                draw.ellipse([(610, cy + 10), (623, cy + 23)], fill="#D93025")
-                draw.text((633, cy + 5), "Required fields missing", fill="#D93025", font=font_warn)
-            elif row["has_warnings"]:
-                draw.ellipse([(610, cy + 10), (623, cy + 23)], fill="#F29900")
-                draw.text((633, cy + 5), "Non-critical issues detected", fill="#5F6368", font=font_warn)
+                draw.ellipse([(345 * scale, cy + 6 * scale), (354 * scale, cy + 15 * scale)], fill="#D93025")
+                draw.text((361 * scale, cy + 10 * scale), "Required fields missing", fill="#D93025", font=font_warn, anchor="lm")
+            elif show_warn:
+                draw.ellipse([(345 * scale, cy + 6 * scale), (354 * scale, cy + 15 * scale)], fill="#F29900")
+                draw.text((361 * scale, cy + 10 * scale), "Non-critical issues detected", fill="#5F6368", font=font_warn, anchor="lm")
 
-            draw.text((width - 48, cy - 17), ">", fill="#5F6368", font=font_title)
-        draw.line([(16, pad_y + len(rows) * row_h), (width - 16, pad_y + len(rows) * row_h)], fill="#E8EAED", width=2)
+            draw.text((W - 26 * scale, cy), ">", fill="#5F6368", font=font_title, anchor="rm")
+        draw.line([(12 * scale, (pad_y + len(rows) * row_h) * scale), (W - 12 * scale, (pad_y + len(rows) * row_h) * scale)], fill="#E0E0E0", width=2)
 
+    final_img = img.resize((width, height), Image.Resampling.LANCZOS)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    img.save(out_path, format="PNG")
+    final_img.save(out_path, format="PNG")
     return out_path
 
 
 def _per_node_counts(node: Dict[str, Any]) -> Tuple[int, int]:
-    """Return Schema.org Validator-equivalent (errors, warnings) per node without inflating optional Search enhancements."""
+    """Return Schema.org Validator-equivalent (errors, warnings) per node."""
     node_audit = audit_rich_results_eligibility({"@context": "https://schema.org", "@graph": [node]})
-    errs = int(node_audit.get("error_count", 0))
-    return errs, 0
+    return int(node_audit.get("error_count", 0)), 0
 
 
 def render_schema_validator_card_png(
@@ -299,16 +315,32 @@ def render_schema_validator_card_png(
     *,
     errors: int = 0,
     warnings: int = 0,
-    width: int = 1280,
+    width: int = 760,
 ) -> Path:
-    """Render an edge-clean Schema Markup Validator card matching validator.schema.org."""
+    """Render a crisp, high-legibility validator.schema.org card featuring the page's primary entity."""
     graph = schema_payload.get("@graph")
     nodes = graph if isinstance(graph, list) else ([schema_payload] if schema_payload else [])
     clean_nodes = [n for n in nodes if isinstance(n, dict) and n.get("@type")]
 
+    # Put page-specific primary schema entities first (Product, Article, Event, Hotel, Store, WebSite)
+    priority_order = {
+        "Product": 0,
+        "Article": 0,
+        "Event": 0,
+        "FAQPage": 0,
+        "HotelRoom": 0,
+        "Suite": 0,
+        "Service": 0,
+        "Person": 0,
+        "Hotel": 1,
+        "Store": 1,
+        "LocalBusiness": 1,
+        "Organization": 2,
+        "WebSite": 3,
+    }
     ordered = sorted(
         clean_nodes,
-        key=lambda n: 0 if n.get("@type") in ("Product", "Hotel", "Store", "LocalBusiness", "Article", "Event", "FAQPage", "WebSite") else 1,
+        key=lambda n: priority_order.get(n.get("@type")[0] if isinstance(n.get("@type"), list) else str(n.get("@type")), 4),
     )
 
     card_rows: List[Tuple[str, str, int, int]] = []
@@ -321,43 +353,51 @@ def render_schema_validator_card_png(
 
     primary_label = card_rows[0][0] if card_rows else "No Schema Detected"
 
-    header_h = 66
-    item_h = 98
-    height = header_h + 24 + (max(1, len(card_rows)) * (item_h + 14))
+    header_h = 46
+    item_h = 66
+    height = header_h + 18 + (max(1, len(card_rows)) * (item_h + 10))
 
-    img = Image.new("RGB", (width, height), "#FAFAFA")
+    scale = 2
+    W, H = width * scale, height * scale
+    img = Image.new("RGB", (W, H), "#FAFAFA")
     draw = ImageDraw.Draw(img)
-    font_head = _load_font(30, bold=False)
-    font_card = _load_font(25, bold=True)
-    font_small = _load_font(20, bold=False)
+    font_head = _load_font(20 * scale, bold=False)
+    font_card = _load_font(17 * scale, bold=True)
+    font_small = _load_font(14 * scale, bold=False)
 
-    # Top bar matching validator.schema.org
-    draw.rectangle([(0, 0), (width, header_h)], fill="#FFFFFF")
-    draw.line([(0, header_h), (width, header_h)], fill="#E0E0E0", width=2)
-    draw.text((22, 14), primary_label[:38], fill="#202124", font=font_head)
-    draw.text((width - 150, 20), f"All ({len(clean_nodes)})", fill="#3C4043", font=font_card)
+    draw.rectangle([(0, 0), (W, header_h * scale)], fill="#FFFFFF")
+    draw.line([(0, header_h * scale), (W, header_h * scale)], fill="#E0E0E0", width=2)
+    draw.text((16 * scale, (header_h // 2) * scale), primary_label[:34], fill="#202124", font=font_head, anchor="lm")
+    draw.text((W - 18 * scale, (header_h // 2) * scale), f"All ({len(clean_nodes)})", fill="#3C4043", font=font_card, anchor="rm")
 
     if not card_rows:
-        draw.rounded_rectangle([(20, header_h + 16), (width - 20, header_h + 116)], radius=10, fill="#FFFFFF", outline="#E0E0E0", width=2)
-        draw.text((42, header_h + 32), "0 Schema.org items detected", fill="#5F6368", font=font_card)
-        draw.text((42, header_h + 70), f"URL: {page_url[:78]}", fill="#5F6368", font=font_small)
+        draw.rounded_rectangle(
+            [(14 * scale, (header_h + 10) * scale), (W - 14 * scale, (header_h + 76) * scale)],
+            radius=8 * scale,
+            fill="#FFFFFF",
+            outline="#DADCE0",
+            width=2,
+        )
+        draw.text((28 * scale, (header_h + 30) * scale), "0 Schema.org items detected", fill="#5F6368", font=font_card, anchor="lm")
+        draw.text((28 * scale, (header_h + 56) * scale), f"URL: {page_url[:62]}", fill="#5F6368", font=font_small, anchor="lm")
     else:
         for idx, (tname, nid, n_err, n_warn) in enumerate(card_rows):
-            y0 = header_h + 16 + idx * (item_h + 14)
-            y1 = y0 + item_h
-            draw.rounded_rectangle([(20, y0), (width - 20, y1)], radius=10, fill="#FFFFFF", outline="#DADCE0", width=2)
-            draw.text((42, y0 + 16), tname[:38], fill="#202124", font=font_card)
-            draw.text((42, y0 + 56), f"ID: {nid[:68]}", fill="#5F6368", font=font_small)
+            y0 = (header_h + 10 + idx * (item_h + 10)) * scale
+            y1 = y0 + item_h * scale
+            draw.rounded_rectangle([(14 * scale, y0), (W - 14 * scale, y1)], radius=8 * scale, fill="#FFFFFF", outline="#DADCE0", width=2)
+            draw.text((28 * scale, y0 + 22 * scale), tname[:34], fill="#202124", font=font_card, anchor="lm")
+            draw.text((28 * scale, y0 + 48 * scale), f"ID: {nid[:54]}", fill="#5F6368", font=font_small, anchor="lm")
 
             err_txt = _fmt_count_label(n_err, "ERROR", "ERRORS")
             warn_txt = _fmt_count_label(n_warn, "WARNING", "WARNINGS")
             err_col = "#D93025" if n_err else "#3C4043"
             warn_col = "#E37400" if n_warn else "#3C4043"
-            draw.text((width - 395, y0 + 36), err_txt, fill=err_col, font=font_small)
-            draw.text((width - 220, y0 + 36), warn_txt, fill=warn_col, font=font_small)
+            draw.text((W - 135 * scale, y0 + 34 * scale), err_txt, fill=err_col, font=font_small, anchor="rm")
+            draw.text((W - 28 * scale, y0 + 34 * scale), warn_txt, fill=warn_col, font=font_small, anchor="rm")
 
+    final_img = img.resize((width, height), Image.Resampling.LANCZOS)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    img.save(out_path, format="PNG")
+    final_img.save(out_path, format="PNG")
     return out_path
 
 
