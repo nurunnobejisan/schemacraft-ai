@@ -1,340 +1,346 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SchemaCraft AI — Complex Visual Knowledge Graph &amp; Schema Studio</title>
+  <title>SchemaCraft AI — Schema Modeling &amp; Structured Data Studio</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/tokens.css" />
+  <link rel="stylesheet" href="/static/components.css" />
   <link rel="stylesheet" href="/static/styles.css" />
+  <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
 </head>
 <body>
-  <div class="bg-grid"></div>
-  <div class="bg-glow"></div>
+  <div class="ide-shell" id="ideShell">
+    <!-- TOP BAR (44px) -->
+    <header class="topbar">
+      <div class="topbar-group">
+        <button id="toggleSidebarBtn" class="sc-btn sc-btn-ghost sc-btn-icon" type="button" data-tooltip="Toggle Sidebar (⌘B)" aria-label="Toggle Sidebar">
+          <i data-lucide="panel-left" class="icon"></i>
+        </button>
+        <a href="/" class="brand-link" title="SchemaCraft AI Home">
+          <i data-lucide="database" class="icon"></i>
+          <span class="brand-title">SchemaCraft</span>
+        </a>
+        <span class="sep">/</span>
+        <span id="projectNameDisplay" class="project-name mono">commerce-core</span>
 
-  <header class="topbar">
-    <div class="brand">
-      <div class="brand-mark">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="12" cy="4.5" r="2.2"></circle>
-          <circle cx="4.5" cy="18.5" r="2.2"></circle>
-          <circle cx="19.5" cy="18.5" r="2.2"></circle>
-          <circle cx="12" cy="13" r="1.8"></circle>
-          <path d="M12 6.7v4.5M10.4 14.1l-4.4 3.3M13.6 14.1l4.4 3.3M6.7 18.5h10.6"></path>
-        </svg>
-      </div>
-      <div>
-        <div class="brand-name">SchemaCraft AI <span class="ver-pill">PRO GRAPH</span></div>
-        <div class="brand-sub">Visual Knowledge Graph Studio • Rich Results Auditor • Multi-Tab Google Docs Engine</div>
-      </div>
-    </div>
+        <select id="versionSelect" class="sc-select top-select" aria-label="Schema Version">
+          <option value="v1.1">v1.1 (Current)</option>
+          <option value="v1.0">v1.0 (Baseline)</option>
+        </select>
 
-    <div class="topbar-right">
-      <a href="/" class="btn btn-ghost btn-sm" style="text-decoration:none;">← Overview</a>
-      <div id="gdocsStatusBadge" class="status-pill">Checking Google Docs CLI...</div>
-      <button id="openValidatorBtn" class="btn btn-ghost" type="button">JSON-LD Sandbox</button>
-    </div>
-  </header>
-
-  <main class="container">
-    <!-- Command Hero -->
-    <section class="command-card">
-      <div class="command-header">
-        <div>
-          <h1>Automated Schema.org <code>@graph</code> Intelligence</h1>
-          <p>Enter a root domain or page URLs. Crawls sitemaps, AJAX venues, FAQs &amp; media, constructs an interconnected Knowledge Graph, and exports directly into formatted multi-tab Google Docs.</p>
-        </div>
-        <div class="presets">
-          <span class="preset-label">Presets:</span>
-          <button class="preset-chip" data-urls="https://maisonmetier.com/amenities-experiences/&#10;https://maisonmetier.com/explore/&#10;https://maisonmetier.com/private-events/&#10;https://maisonmetier.com/gallery/">Maison Métier (4 URLs)</button>
-          <button class="preset-chip" data-urls="https://hotelteatro.com/">Hotel Teatro</button>
-          <button class="preset-chip" data-urls="https://senzahotel.com/">Senza Hotel</button>
-          <button class="preset-chip" data-urls="https://sopranarooftop.com/">Soprana Rooftop</button>
-        </div>
-      </div>
-
-      <form id="analyzeForm" class="command-form">
-        <div class="url-input-wrap">
-          <textarea id="urlsInput" rows="2" placeholder="Enter website URL (e.g. https://hotelteatro.com/) or paste multiple page URLs (one per line)..."></textarea>
-        </div>
-        <div class="controls-row">
-          <label class="control-field">
-            <span>Entity Type</span>
-            <select id="entityTypeSelect">
-              <option value="auto">Auto-Detect</option>
-              <option value="Hotel">Hotel / Resort</option>
-              <option value="Restaurant">Restaurant / Bar</option>
-              <option value="LocalBusiness">LocalBusiness</option>
-            </select>
-          </label>
-          <label class="control-field">
-            <span>Max Pages</span>
-            <select id="maxPagesSelect">
-              <option value="4">4 pages</option>
-              <option value="8" selected>8 pages</option>
-              <option value="12">12 pages</option>
-              <option value="16">16 pages</option>
-            </select>
-          </label>
-          <button id="analyzeBtn" class="btn btn-primary" type="submit">
-            <span class="btn-label">Analyze &amp; Visualize</span>
-            <span class="spinner hidden" id="analyzeSpinner"></span>
+        <div class="btn-group">
+          <button id="undoBtn" class="sc-btn sc-btn-ghost sc-btn-icon" type="button" data-tooltip="Undo (⌘Z)" aria-label="Undo" disabled>
+            <i data-lucide="undo-2" class="icon"></i>
+          </button>
+          <button id="redoBtn" class="sc-btn sc-btn-ghost sc-btn-icon" type="button" data-tooltip="Redo (⌘⇧Z)" aria-label="Redo" disabled>
+            <i data-lucide="redo-2" class="icon"></i>
           </button>
         </div>
-      </form>
-      <div id="errorBanner" class="error-banner hidden"></div>
-    </section>
-
-    <!-- Empty State -->
-    <section id="emptyState" class="empty-state">
-      <div class="empty-grid">
-        <div class="feature-card">
-          <div class="feature-icon amber">01</div>
-          <h3>Physics Force &amp; Site-Wide Mesh</h3>
-          <p>Switch between draggable Force Constellation, Hierarchical Tier Tree, and full Site-Wide Multi-Page Knowledge Mesh with expandable child entities.</p>
-        </div>
-        <div class="feature-card">
-          <div class="feature-icon cyan">02</div>
-          <h3>6-Axis Radar &amp; Coverage Matrix</h3>
-          <p>Inspect entity coverage heatmaps across every page, before-vs-after JSON-LD diffs, Google Desktop/Mobile SERP previews, and AI Knowledge Cards.</p>
-        </div>
-        <div class="feature-card">
-          <div class="feature-icon emerald">03</div>
-          <h3>Live Editor &amp; Google Docs Sync</h3>
-          <p>Edit any schema node property live, re-validate instantly, and push a multi-tab Google Doc (<code>Definition</code> + page tabs) with one click.</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- Results Workspace -->
-    <section id="workspace" class="workspace hidden">
-      <!-- Site Profile & Export Bar -->
-      <div class="summary-bar">
-        <div class="profile-summary">
-          <div class="profile-badges">
-            <span id="entityTypeBadge" class="type-badge">Hotel</span>
-            <span id="awardBadge" class="award-badge hidden"></span>
-          </div>
-          <h2 id="siteNameHeading">Property Name</h2>
-          <div id="siteMetaLine" class="meta-line"></div>
-        </div>
-
-        <div class="kpi-strip">
-          <div class="kpi-box">
-            <div class="score-ring" id="avgScoreRing">
-              <span id="avgScoreVal">0</span>
-            </div>
-            <div class="kpi-label">Avg Score</div>
-          </div>
-          <div class="kpi-box">
-            <div id="pagesCountVal" class="kpi-num">0</div>
-            <div class="kpi-label">Page Tabs</div>
-          </div>
-          <div class="kpi-box">
-            <div id="nodesCountVal" class="kpi-num">0</div>
-            <div class="kpi-label">@graph Nodes</div>
-          </div>
-          <div class="kpi-box">
-            <div id="deltaCountVal" class="kpi-num">0 → 0</div>
-            <div class="kpi-label">Types Upgrade</div>
-          </div>
-        </div>
-
-        <div class="export-actions">
-          <button id="exportGdocsBtn" class="btn btn-gold" type="button">
-            <span>Create Google Doc</span>
-            <span class="spinner hidden" id="gdocsSpinner"></span>
-          </button>
-          <button id="exportMdBtn" class="btn btn-secondary" type="button">Markdown Deck</button>
-          <button id="exportJsonBtn" class="btn btn-secondary" type="button">JSON Bundle</button>
-        </div>
       </div>
 
-      <!-- Google Doc Result Toast -->
-      <div id="gdocsResultBanner" class="gdocs-banner hidden"></div>
+      <div class="topbar-group center-group">
+        <button id="cmdPaletteTrigger" class="cmd-trigger" type="button">
+          <i data-lucide="search" class="icon icon-sm"></i>
+          <span>Search tables, columns, actions...</span>
+          <span class="sc-kbd">⌘K</span>
+        </button>
+      </div>
 
-      <!-- 3-Column Studio -->
-      <div class="studio-grid">
-        <!-- Left Sidebar: Google Doc Tabs -->
-        <aside class="tabs-sidebar">
-          <div class="sidebar-title">
-            <span>Document Tabs</span>
-            <span id="tabCounterPill" class="mini-pill">0</span>
+      <div class="topbar-group">
+        <select id="dialectSelect" class="sc-select top-select" aria-label="SQL Dialect">
+          <option value="postgresql">PostgreSQL</option>
+          <option value="mysql">MySQL</option>
+          <option value="sqlite">SQLite</option>
+        </select>
+
+        <button id="themeToggleBtn" class="sc-btn sc-btn-ghost sc-btn-icon" type="button" data-tooltip="Toggle Theme" aria-label="Toggle Light/Dark Theme">
+          <i data-lucide="sun-moon" class="icon"></i>
+        </button>
+
+        <button id="toggleDockBtn" class="sc-btn sc-btn-ghost sc-btn-icon" type="button" data-tooltip="Toggle Dock (⌘J)" aria-label="Toggle Bottom Dock">
+          <i data-lucide="panel-bottom" class="icon"></i>
+        </button>
+
+        <button id="toggleInspectorBtn" class="sc-btn sc-btn-ghost sc-btn-icon" type="button" data-tooltip="Toggle Inspector (⌘I)" aria-label="Toggle Inspector">
+          <i data-lucide="panel-right" class="icon"></i>
+        </button>
+
+        <button id="shareBtn" class="sc-btn" type="button">
+          <i data-lucide="share-2" class="icon icon-sm"></i>
+          <span>Share</span>
+        </button>
+
+        <button id="exportBtn" class="sc-btn sc-btn-primary" type="button">
+          <i data-lucide="download" class="icon icon-sm"></i>
+          <span>Export</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- MAIN 3-COLUMN WORKSPACE + BOTTOM DOCK -->
+    <div class="workspace-body">
+      <div class="drawer-backdrop hidden" id="drawerBackdrop"></div>
+
+      <!-- 1. LEFT SIDEBAR (260px) -->
+      <aside class="left-sidebar" id="leftSidebar" aria-label="Schema Explorer">
+        <div class="sidebar-section">
+          <div class="section-label">Projects</div>
+          <div class="project-list" id="projectList">
+            <button class="project-item active" data-proj="ecommerce" type="button">
+              <i data-lucide="shopping-cart" class="icon icon-sm"></i>
+              <span class="truncate">commerce-core</span>
+              <span class="sc-badge">5</span>
+            </button>
+            <button class="project-item" data-proj="web" type="button">
+              <i data-lucide="globe" class="icon icon-sm"></i>
+              <span class="truncate" id="webProjectLabel">website-@graph</span>
+              <span class="sc-badge" id="webProjectCount">0</span>
+            </button>
           </div>
-          <div id="pageTabsList" class="page-tabs-list"></div>
-        </aside>
+        </div>
 
-        <!-- Center Stage -->
-        <div class="stage-panel">
-          <div class="stage-header">
-            <div>
-              <h3 id="activeTabTitle">Page Schema</h3>
-              <a id="activeCanonicalUrl" class="canonical-link" href="#" target="_blank" rel="noopener noreferrer"></a>
-              <span id="redirectNote" class="redirect-pill hidden"></span>
-            </div>
-            <div class="view-switcher">
-              <button class="view-tab active" data-view="graph">Knowledge Graph</button>
-              <button class="view-tab" data-view="analytics">Analytics &amp; Matrix</button>
-              <button class="view-tab" data-view="code">JSON-LD &amp; Diff</button>
-              <button class="view-tab" data-view="audit">Rich Preview &amp; Audit</button>
-            </div>
+        <div class="sidebar-section">
+          <div class="section-label">Schema Versions</div>
+          <div class="version-list" id="sidebarVersionList">
+            <button class="version-item active" data-ver="v1.1" type="button">
+              <span class="mono">v1.1</span>
+              <span class="ver-note">phone + status</span>
+            </button>
+            <button class="version-item" data-ver="v1.0" type="button">
+              <span class="mono">v1.0</span>
+              <span class="ver-note">baseline</span>
+            </button>
           </div>
+        </div>
 
-          <!-- View 1: Complex Interactive Knowledge Graph -->
-          <div id="view-graph" class="stage-view active">
-            <div class="graph-toolbar">
-              <div class="graph-controls-left">
-                <div class="segmented">
-                  <button class="seg-btn active" data-layout="force">Force Constellation</button>
-                  <button class="seg-btn" data-layout="tree">Hierarchy Tree</button>
-                  <button class="seg-btn" data-layout="mesh">Site-Wide Mesh</button>
-                </div>
-                <label class="toggle-chip">
-                  <input type="checkbox" id="expandChildrenToggle" checked />
-                  <span>Expand Sub-Entities</span>
-                </label>
-              </div>
-              <div class="graph-controls-right">
-                <button id="zoomInBtn" class="icon-btn" title="Zoom In">+</button>
-                <button id="zoomOutBtn" class="icon-btn" title="Zoom Out">−</button>
-                <button id="zoomResetBtn" class="icon-btn" title="Reset View">Fit</button>
-              </div>
-            </div>
-            <div id="typeFilterBar" class="type-filter-bar"></div>
-            <div class="graph-wrap" id="graphWrap">
-              <svg id="graphSvg" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet"></svg>
-              <div class="graph-hud">
-                <span id="graphStatsHud">0 nodes • 0 edges</span>
-                <span>Drag nodes • Scroll/Zoom • Click to inspect &amp; edit</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- View 2: Analytics Radar & Coverage Matrix -->
-          <div id="view-analytics" class="stage-view">
-            <div class="analytics-grid">
-              <div class="analytics-card">
-                <div class="serp-label">6-Axis Schema Health Radar</div>
-                <div class="radar-wrap">
-                  <svg id="radarSvg" viewBox="0 0 360 320"></svg>
-                </div>
-                <div id="radarLegend" class="radar-metrics"></div>
-              </div>
-
-              <div class="analytics-card">
-                <div class="serp-label">Entity Type Distribution Across Site</div>
-                <div id="typeBarsList" class="type-bars-list"></div>
-              </div>
-
-              <div class="analytics-card full-span">
-                <div class="serp-label">Site-Wide Page × Entity Coverage Matrix</div>
-                <div id="coverageMatrixWrap" class="matrix-wrap"></div>
-              </div>
-            </div>
-          </div>
-
-          <!-- View 3: Syntax-Highlighted JSON-LD & Diff -->
-          <div id="view-code" class="stage-view">
-            <div class="code-toolbar">
-              <div class="code-toolbar-left">
-                <span id="codeStatusPill" class="code-valid-pill">Valid JSON-LD</span>
-                <label class="toggle-chip">
-                  <input type="checkbox" id="diffModeToggle" />
-                  <span>Compare vs. Existing Live JSON-LD</span>
-                </label>
-              </div>
-              <button id="copyScriptBtn" class="btn btn-ghost btn-sm" type="button">Copy &lt;script&gt; Tag</button>
-            </div>
-            <div id="codeSingleWrap">
-              <pre id="codeBlock" class="code-block"></pre>
-            </div>
-            <div id="codeDiffWrap" class="code-diff-grid hidden">
-              <div class="diff-pane">
-                <div class="diff-pane-head warn">Existing Live Page JSON-LD</div>
-                <pre id="existingCodeBlock" class="code-block"></pre>
-              </div>
-              <div class="diff-pane">
-                <div class="diff-pane-head ok">Generated Optimized @graph</div>
-                <pre id="generatedCodeBlock" class="code-block"></pre>
-              </div>
-            </div>
+        <div class="sidebar-section grow-section">
+          <div class="section-label-row">
+            <span class="section-label">Tables</span>
+            <button id="addTableBtn" class="sc-btn sc-btn-ghost sc-btn-sm" type="button" data-tooltip="New Table">
+              <i data-lucide="plus" class="icon icon-sm"></i>
+              <span>New</span>
+            </button>
           </div>
 
-          <!-- View 4: Rich Preview & Audit -->
-          <div id="view-audit" class="stage-view">
-            <div class="audit-layout">
-              <div class="serp-card">
-                <div class="serp-head-row">
-                  <div class="serp-label" style="margin:0">Rich Result &amp; AI Search Preview</div>
-                  <div class="segmented">
-                    <button class="serp-mode-btn active" data-serp="desktop">Google Desktop</button>
-                    <button class="serp-mode-btn" data-serp="mobile">Google Mobile</button>
-                    <button class="serp-mode-btn" data-serp="ai">AI Knowledge Card</button>
+          <div class="search-wrap">
+            <i data-lucide="search" class="icon icon-sm search-ic"></i>
+            <input id="treeSearchInput" class="sc-input search-input" type="text" placeholder="Filter tables..." />
+          </div>
+
+          <div class="tag-filter-row" id="tagFilterRow"></div>
+
+          <div class="table-tree" id="tableTree"></div>
+        </div>
+      </aside>
+
+      <!-- CENTER COLUMN: CANVAS + RESIZABLE BOTTOM DOCK -->
+      <div class="center-column">
+        <!-- 2. CENTER ER DIAGRAM CANVAS -->
+        <main class="canvas-pane" id="canvasPane">
+          <div class="canvas-viewport" id="canvasViewport">
+            <div class="canvas-world" id="canvasWorld">
+              <svg class="edges-layer" id="edgesSvg"></svg>
+              <div class="nodes-layer" id="nodesLayer"></div>
+            </div>
+            <div class="marquee-box hidden" id="marqueeBox"></div>
+          </div>
+
+          <!-- Top-left canvas status / selection -->
+          <div class="canvas-hud-tl">
+            <span class="sc-badge" id="canvasStatsBadge">5 tables • 5 relations</span>
+            <span class="sc-badge hidden" id="multiSelectBadge">0 selected</span>
+          </div>
+
+          <!-- Top-right canvas controls -->
+          <div class="canvas-toolbar">
+            <button id="autoLayoutBtn" class="sc-btn sc-btn-sm" type="button" data-tooltip="Auto-Layout Grid">
+              <i data-lucide="layout-grid" class="icon icon-sm"></i>
+              <span>Auto-Layout</span>
+            </button>
+            <button id="zoomOutBtn" class="sc-btn sc-btn-icon sc-btn-sm" type="button" data-tooltip="Zoom Out">
+              <i data-lucide="minus" class="icon icon-sm"></i>
+            </button>
+            <span class="zoom-readout mono" id="zoomReadout">100%</span>
+            <button id="zoomInBtn" class="sc-btn sc-btn-icon sc-btn-sm" type="button" data-tooltip="Zoom In">
+              <i data-lucide="plus" class="icon icon-sm"></i>
+            </button>
+            <button id="zoomFitBtn" class="sc-btn sc-btn-sm" type="button" data-tooltip="Fit View">
+              <i data-lucide="maximize-2" class="icon icon-sm"></i>
+            </button>
+          </div>
+
+          <!-- Minimap -->
+          <div class="minimap" id="minimap" aria-hidden="true">
+            <svg id="minimapSvg" viewBox="0 0 1200 760"></svg>
+            <div class="minimap-viewport" id="minimapViewport"></div>
+          </div>
+        </main>
+
+        <!-- Resize Handle -->
+        <div class="dock-resizer" id="dockResizer" role="separator" aria-orientation="horizontal" tabindex="0"></div>
+
+        <!-- 4. BOTTOM DOCK -->
+        <section class="bottom-dock" id="bottomDock" aria-label="Developer Output Dock">
+          <div class="dock-header">
+            <div class="sc-tabs" role="tablist">
+              <button class="sc-tab active" data-dock="prompt" role="tab">
+                <i data-lucide="sparkles" class="icon icon-sm"></i>
+                <span>AI Prompt</span>
+              </button>
+              <button class="sc-tab" data-dock="sql" role="tab">
+                <i data-lucide="file-code" class="icon icon-sm"></i>
+                <span>Generated SQL</span>
+              </button>
+              <button class="sc-tab" data-dock="prisma" role="tab">
+                <i data-lucide="braces" class="icon icon-sm"></i>
+                <span>Prisma</span>
+              </button>
+              <button class="sc-tab" data-dock="jsonschema" role="tab">
+                <i data-lucide="file-json" class="icon icon-sm"></i>
+                <span>JSON Schema</span>
+              </button>
+              <button class="sc-tab" data-dock="diff" role="tab">
+                <i data-lucide="git-compare" class="icon icon-sm"></i>
+                <span>Diff</span>
+                <span class="sc-badge" id="diffCountBadge">0</span>
+              </button>
+              <button class="sc-tab" data-dock="validation" role="tab">
+                <i data-lucide="shield-check" class="icon icon-sm"></i>
+                <span>Validation</span>
+                <span class="sc-badge" id="valCountBadge">0</span>
+              </button>
+              <button class="sc-tab" data-dock="logs" role="tab">
+                <i data-lucide="terminal" class="icon icon-sm"></i>
+                <span>Logs</span>
+              </button>
+            </div>
+
+            <div class="dock-actions" id="dockCodeControls">
+              <button id="dockFormatBtn" class="sc-btn sc-btn-ghost sc-btn-sm" type="button">Format</button>
+              <button id="dockCopyBtn" class="sc-btn sc-btn-ghost sc-btn-sm" type="button">
+                <i data-lucide="copy" class="icon icon-sm"></i>
+                <span>Copy</span>
+              </button>
+              <button id="dockDownloadBtn" class="sc-btn sc-btn-ghost sc-btn-sm" type="button">
+                <i data-lucide="download" class="icon icon-sm"></i>
+                <span>Download</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="dock-body">
+            <!-- Tab: AI Prompt Composer -->
+            <div class="dock-panel active" id="dock-prompt">
+              <div class="prompt-composer">
+                <div class="prompt-left">
+                  <textarea id="aiPromptInput" class="sc-textarea prompt-textarea" rows="3" placeholder="Describe tables/columns (e.g. 'add invoices, subscriptions, audit_logs'), paste JSON, or enter a website URL (e.g. 'https://maisonmetier.com/') to crawl Schema.org @graph..."></textarea>
+                  <div class="prompt-chips">
+                    <span class="chip-lbl">Examples:</span>
+                    <button class="sc-btn sc-btn-sm prompt-chip" data-prompt="Add invoices, subscriptions, and audit_logs tables linked to users and orders" type="button">Add Billing &amp; Audit</button>
+                    <button class="sc-btn sc-btn-sm prompt-chip" data-prompt="Add shipments table with carrier and tracking_code linked to orders" type="button">Add Shipments</button>
+                    <button class="sc-btn sc-btn-sm prompt-chip" data-prompt="https://maisonmetier.com/amenities-experiences/&#10;https://maisonmetier.com/explore/&#10;https://maisonmetier.com/private-events/&#10;https://maisonmetier.com/gallery/" type="button">Crawl Maison Métier</button>
+                    <button class="sc-btn sc-btn-sm prompt-chip" data-prompt="https://hotelteatro.com/" type="button">Crawl Hotel Teatro</button>
                   </div>
                 </div>
-                <div id="serpPreviewBox" class="serp-preview-box">
-                  <div id="serpBreadcrumb" class="serp-url"></div>
-                  <div id="serpTitle" class="serp-title"></div>
-                  <div id="serpDesc" class="serp-desc"></div>
-                  <div id="serpChips" class="serp-chips"></div>
-                  <div id="serpFaqs" class="serp-faqs"></div>
-                </div>
-              </div>
-
-              <div class="comparison-card">
-                <div class="serp-label">Before vs. After Schema Coverage</div>
-                <div class="diff-row">
-                  <div>
-                    <div class="diff-heading">Live on Site (Existing)</div>
-                    <div id="existingTypesList" class="chips-wrap"></div>
+                <div class="prompt-right">
+                  <label class="field-lbl">Mode / Model</label>
+                  <select id="promptModelSelect" class="sc-select">
+                    <option value="auto">Auto (SQL / URL Crawl)</option>
+                    <option value="relational">Relational DDL Synthesizer</option>
+                    <option value="web">Website @graph Crawler</option>
+                  </select>
+                  <div class="sc-split-btn">
+                    <button id="promptGenerateBtn" class="sc-btn sc-btn-primary" type="button">Generate</button>
+                    <span class="sc-split-sep"></span>
+                    <button id="promptRefineBtn" class="sc-btn sc-btn-primary sc-btn-sm" type="button" data-tooltip="Refine current schema">Refine</button>
                   </div>
-                  <div>
-                    <div class="diff-heading">Generated @graph</div>
-                    <div id="generatedTypesList" class="chips-wrap"></div>
-                  </div>
+                  <div id="promptStreamStatus" class="stream-status mono">Idle</div>
                 </div>
-              </div>
-
-              <div class="checks-card">
-                <div class="serp-label">Validation &amp; Rich Results Checks</div>
-                <div id="checksList" class="checks-list"></div>
               </div>
             </div>
+
+            <!-- Tab: Generated SQL -->
+            <div class="dock-panel" id="dock-sql">
+              <div class="monaco-frame" id="sqlCodeOutput"></div>
+            </div>
+
+            <!-- Tab: Prisma -->
+            <div class="dock-panel" id="dock-prisma">
+              <div class="monaco-frame" id="prismaCodeOutput"></div>
+            </div>
+
+            <!-- Tab: JSON Schema -->
+            <div class="dock-panel" id="dock-jsonschema">
+              <div class="monaco-frame" id="jsonSchemaCodeOutput"></div>
+            </div>
+
+            <!-- Tab: Diff -->
+            <div class="dock-panel" id="dock-diff">
+              <div class="diff-toolbar">
+                <span class="diff-summary" id="diffSummaryText">Comparing current schema against v1.0 baseline</span>
+              </div>
+              <div class="diff-grid" id="diffRowsContainer"></div>
+            </div>
+
+            <!-- Tab: Validation -->
+            <div class="dock-panel" id="dock-validation">
+              <div id="validationList" class="validation-list"></div>
+            </div>
+
+            <!-- Tab: Logs -->
+            <div class="dock-panel" id="dock-logs">
+              <div id="logsList" class="logs-list mono"></div>
+            </div>
           </div>
+        </section>
+      </div>
+
+      <!-- 3. RIGHT INSPECTOR (320px) -->
+      <aside class="right-inspector" id="rightInspector" aria-label="Schema Inspector">
+        <div class="sc-tabs" role="tablist">
+          <button class="sc-tab active" data-insp="table" role="tab">Table</button>
+          <button class="sc-tab" data-insp="column" role="tab">Column</button>
+          <button class="sc-tab" data-insp="relation" role="tab">Relation</button>
+          <button class="sc-tab" data-insp="indexes" role="tab">Indexes</button>
         </div>
 
-        <!-- Right Drawer: Live Entity Inspector & Editor -->
-        <aside class="inspector-panel">
-          <div class="sidebar-title">
-            <span>Entity Inspector &amp; Editor</span>
-            <span id="inspEdgeCount" class="mini-pill">0 links</span>
-          </div>
-          <div id="inspectorContent" class="inspector-content">
-            <p class="inspector-empty">Select any node in the Knowledge Graph to inspect its <code>@id</code>, connections, and live-edit fields.</p>
-          </div>
-        </aside>
-      </div>
-    </section>
-  </main>
-
-  <!-- JSON-LD Sandbox Modal -->
-  <div id="validatorModal" class="modal hidden">
-    <div class="modal-backdrop" id="closeModalBackdrop"></div>
-    <div class="modal-card">
-      <div class="modal-head">
-        <h3>JSON-LD Sandbox Validator</h3>
-        <button id="closeModalBtn" class="btn btn-ghost btn-sm" type="button">Close</button>
-      </div>
-      <p class="modal-sub">Paste any <code>&lt;script type="application/ld+json"&gt;</code> block or raw JSON-LD to test syntax, <code>@id</code> references, and Schema.org completeness.</p>
-      <textarea id="sandboxInput" rows="10" placeholder='{ "@context": "https://schema.org", "@graph": [ ... ] }'></textarea>
-      <div class="modal-actions">
-        <button id="runSandboxBtn" class="btn btn-primary" type="button">Validate JSON-LD</button>
-      </div>
-      <div id="sandboxResults" class="sandbox-results"></div>
+        <div class="inspector-body" id="inspectorBody"></div>
+      </aside>
     </div>
   </div>
 
-  <script src="/static/app.js"></script>
+  <!-- Command Palette Dialog (Cmd+K) -->
+  <div class="sc-dialog-backdrop hidden" id="cmdPaletteBackdrop">
+    <div class="sc-dialog" role="dialog" aria-modal="true" aria-label="Command Palette">
+      <div class="cmd-input-row">
+        <i data-lucide="search" class="icon icon-sm"></i>
+        <input id="cmdSearchInput" class="cmd-input" type="text" placeholder="Type a table name, column, or action..." />
+        <span class="sc-kbd">ESC</span>
+      </div>
+      <div class="cmd-results" id="cmdResults"></div>
+    </div>
+  </div>
+
+  <!-- Export / Google Docs / Share Dialog -->
+  <div class="sc-dialog-backdrop hidden" id="exportBackdrop">
+    <div class="sc-dialog" role="dialog" aria-modal="true" aria-label="Export &amp; Share">
+      <div class="dialog-head">
+        <strong id="dialogTitle">Export Schema</strong>
+        <button id="closeExportDialogBtn" class="sc-btn sc-btn-ghost sc-btn-icon" type="button" aria-label="Close">
+          <i data-lucide="x" class="icon"></i>
+        </button>
+      </div>
+      <div class="dialog-body" id="exportDialogBody"></div>
+    </div>
+  </div>
+
+  <!-- Bottom-Right Monochrome Toast Stack -->
+  <div class="sc-toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <script type="module" src="/static/app.js"></script>
 </body>
 </html>

@@ -1,13 +1,6 @@
-# SchemaCraft AI — Visual Schema.org `@graph` Studio & Google Docs Generator
+# SchemaCraft AI — Schema Modeling & Structured Data IDE
 
-**SchemaCraft AI** is an automated Schema.org structured-data studio and multi-tab Google Docs generator built for hospitality, dining, and local business websites.
-
-Paste a root website URL (auto-discovers pages via sitemap and navigation) or specific page URLs, and SchemaCraft AI will:
-
-1. **Crawl & Extract Structured Entities** — Resolves canonical URLs & 301 redirects, harvests existing JSON-LD, OpenGraph metadata, NAP & GeoCoordinates, FAQs (including accordion DOM and `FAQPage` JSON-LD), rooms/suites, offers, local attractions, gallery photography, and WordPress/Elementor AJAX event venues.
-2. **Generate Linked Schema.org `@graph` JSON-LD** — Produces clean, Google Rich Results-ready `<script type="application/ld+json">` blocks with interconnected `@id` references (`WebSite`, `Hotel`/`Restaurant`, `WebPage`/`CollectionPage`, `BreadcrumbList`, `FAQPage`, `EventVenue`, `ImageGallery`, `TouristAttraction`, `Offer`, `HotelRoom`/`Suite`).
-3. **Visualize & Audit** — Interactive SVG Knowledge Graph explorer, Entity Property Inspector, Simulated Google Rich Snippet preview, Before-vs-After Schema Coverage diff, and 6-point JSON-LD validation.
-4. **1-Click Export** — Export directly to a formatted **multi-tab Google Doc** (via `gdocs` CLI, with a `Definition` tab + one tab per page), a **Markdown Deck**, or a **JSON Bundle**.
+**SchemaCraft AI** is a precision developer workspace for designing relational database schemas (`SQL` / `Prisma` / `JSON Schema`) and generating validated Schema.org `@graph` structured data & multi-tab Google Docs from live websites.
 
 ## Quickstart
 
@@ -16,42 +9,28 @@ pip install -r requirements.txt
 python3 app.py --host 127.0.0.1 --port 8090
 ```
 
-Open `http://127.0.0.1:8090/` for the **Animated Product Showcase** or `http://127.0.0.1:8090/studio` for the **Interactive Knowledge Graph Studio**.
+- Open `http://127.0.0.1:8090/` for the **Overview & Quick Launch** page.
+- Open `http://127.0.0.1:8090/studio` for the **4-Zone Schema IDE** (pre-loaded with the seeded `commerce-core` e-commerce schema: `users`, `orders`, `products`, `payments`, `reviews`).
 
 ### Headless CLI Mode
 
 ```bash
-# Generate a Markdown Schema Optimization deck
 python3 app.py --cli https://maisonmetier.com/ --max-pages 8 --out-md maison-metier-schema.md
-
-# Crawl specific pages and export directly to a multi-tab Google Doc
-python3 app.py --cli \
-  https://maisonmetier.com/amenities-experiences/ \
-  https://maisonmetier.com/explore/ \
-  https://maisonmetier.com/private-events/ \
-  https://maisonmetier.com/gallery/ \
-  --export-gdocs
 ```
 
-## Project Structure
+## Design System
 
-```
-schema-studio/
-├── app.py                  # FastAPI server + REST API + CLI entry point
-├── engine/
-│   ├── models.py           # Pydantic data models
-│   ├── classifier.py       # URL & page-type classifier
-│   ├── crawler.py          # Async sitemap/nav crawler & content/AJAX extractor
-│   ├── generator.py        # Schema.org @graph JSON-LD builder
-│   ├── validator.py        # JSON-LD validator, scorer & graph topology builder
-│   └── exporter.py         # Markdown & multi-tab Google Docs exporter
-├── static/
-│   ├── index.html          # Visual studio SPA
-│   ├── styles.css          # Dark-glass UI styling
-│   └── app.js              # Interactive SVG Knowledge Graph & API client
-└── tests/
-    └── test_engine.py      # Unit tests for classification, generation & validation
-```
+SchemaCraft AI uses a neutral, high-density developer-tool design system defined in [`static/tokens.css`](static/tokens.css) and [`static/components.css`](static/components.css):
+
+- **Palette:** Warm-gray / stone neutral scale (`50`–`950`) paired with a single muted slate-blue accent (`#3b556e` light / `#6382a0` dark) reserved for focus rings, active selection, and primary CTAs. Diff rows use muted gray-tinted tones rather than saturated red/green.
+- **Themes:** Light (`stone-100` canvas, `#ffffff` elevated nodes) and Dark (`#121110` warm near-black charcoal canvas, `#1f1d1b` elevated nodes) toggled via `[data-theme]`.
+- **Typography & Spacing:** `Inter` for UI controls (`12–14px`), `JetBrains Mono` for SQL/Prisma/JSON code, table names, columns, and types, built on a strict `4px` spacing scale, `1px` hairline borders, `6–8px` radii, and `120–180ms ease-out` transitions.
+- **4-Zone IDE Shell:**
+  1. **Left Sidebar (`260px`, collapsible / mobile drawer):** Projects, schema versions (`v1.0`, `v1.1`), table search, tag filters, and table tree.
+  2. **Center Canvas:** Grid-snapped dot canvas with interactive table nodes (PK/FK/UQ/nullable badges), smooth-step orthogonal relation edges (`1:1`, `1:N`, `N:M`), minimap, zoom controls, auto-layout, and Shift multi-select.
+  3. **Right Inspector (`320px`, collapsible / mobile drawer):** Inline editing tabs for `Table`, `Column`, `Relation`, and `Indexes`.
+  4. **Bottom Dock (resizable / mobile bottom sheet):** Tabs for `AI Prompt`, `Generated SQL` (`PostgreSQL` / `MySQL` / `SQLite`), `Prisma`, `JSON Schema`, `Diff`, `Validation` (click-to-focus on canvas), and `Logs`.
+- **Keyboard Shortcuts:** `⌘K` Command Palette, `⌘Z` / `⌘⇧Z` Undo/Redo, `⌘B` Toggle Sidebar, `⌘I` Toggle Inspector, `⌘J` Toggle Dock, `Esc` Close dialogs.
 
 ## Running Tests
 

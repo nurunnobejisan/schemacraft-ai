@@ -1,0 +1,135 @@
+/* ==========================================================================
+   SchemaCraft AI — Design Tokens (Stone Neutral Scale + Muted Slate-Blue)
+   4px spacing scale | 6-8px radii | 1px hairline borders | 120-180ms ease-out
+   ========================================================================== */
+
+:root {
+  /* Warm-gray / Stone scale (50 -> 950) */
+  --stone-50: #fafaf9;
+  --stone-100: #f5f5f4;
+  --stone-200: #e7e5e4;
+  --stone-300: #d6d3d1;
+  --stone-400: #a8a29e;
+  --stone-500: #78716c;
+  --stone-600: #57534e;
+  --stone-700: #44403c;
+  --stone-800: #292524;
+  --stone-900: #1c1917;
+  --stone-950: #0f0e0d;
+
+  /* Single muted slate-blue accent */
+  --accent-50: #f1f5f9;
+  --accent-100: #e2e8f0;
+  --accent-200: #cbd5e1;
+  --accent-400: #64748b;
+  --accent-500: #475569;
+  --accent-600: #3b556e;
+  --accent-700: #2e4459;
+
+  /* Typography */
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-base: 13px;
+  --text-md: 14px;
+  --text-lg: 16px;
+  --text-xl: 20px;
+
+  --tracking-tight: -0.015em;
+  --tracking-normal: -0.005em;
+
+  /* 4px Spacing Scale */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+
+  /* Radii */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 120ms;
+  --dur-base: 160ms;
+
+  /* Layout Dimensions */
+  --topbar-h: 44px;
+  --sidebar-w: 260px;
+  --inspector-w: 320px;
+}
+
+/* Light Theme (Default) */
+[data-theme="light"], :root {
+  --bg-canvas: var(--stone-100);
+  --bg-surface: var(--stone-50);
+  --bg-elevated: #ffffff;
+  --bg-subtle: var(--stone-100);
+  --bg-hover: var(--stone-200);
+  --bg-active: rgba(59, 85, 110, 0.1);
+  --bg-code: #f8f8f7;
+
+  --border-hairline: var(--stone-200);
+  --border-strong: var(--stone-300);
+
+  --text-primary: var(--stone-900);
+  --text-secondary: var(--stone-600);
+  --text-muted: var(--stone-500);
+
+  --accent: var(--accent-600);
+  --accent-hover: var(--accent-700);
+  --accent-fg: #ffffff;
+  --accent-ring: rgba(59, 85, 110, 0.35);
+
+  --dot-grid: rgba(120, 113, 108, 0.25);
+  --shadow-sm: 0 1px 2px rgba(28, 25, 23, 0.05);
+  --shadow-md: 0 4px 12px rgba(28, 25, 23, 0.08);
+
+  /* Muted gray-tinted diff surfaces (no red/green) */
+  --diff-added-bg: rgba(59, 85, 110, 0.09);
+  --diff-added-border: var(--accent-500);
+  --diff-removed-bg: rgba(120, 113, 108, 0.12);
+  --diff-removed-border: var(--stone-500);
+  --diff-changed-bg: rgba(168, 162, 158, 0.14);
+  --diff-changed-border: var(--stone-400);
+}
+
+/* Dark Theme (Near-black warm charcoal, not pure black) */
+[data-theme="dark"] {
+  --bg-canvas: #121110;
+  --bg-surface: #181615;
+  --bg-elevated: #1f1d1b;
+  --bg-subtle: #24211f;
+  --bg-hover: #2c2825;
+  --bg-active: rgba(100, 116, 139, 0.18);
+  --bg-code: #141312;
+
+  --border-hairline: #292524;
+  --border-strong: #3c3733;
+
+  --text-primary: var(--stone-100);
+  --text-secondary: var(--stone-300);
+  --text-muted: var(--stone-400);
+
+  --accent: #6382a0;
+  --accent-hover: #7696b5;
+  --accent-fg: #ffffff;
+  --accent-ring: rgba(99, 130, 160, 0.42);
+
+  --dot-grid: rgba(168, 162, 158, 0.16);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.35);
+
+  --diff-added-bg: rgba(99, 130, 160, 0.14);
+  --diff-added-border: #6382a0;
+  --diff-removed-bg: rgba(168, 162, 158, 0.1);
+  --diff-removed-border: var(--stone-500);
+  --diff-changed-bg: rgba(120, 113, 108, 0.14);
+  --diff-changed-border: var(--stone-400);
+}
