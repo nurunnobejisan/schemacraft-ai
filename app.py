@@ -4,18 +4,25 @@ import argparse
 import asyncio
 import json
 import os
-import shutil
+import re
+import subprocess
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import uvicorn
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from engine.crawler import crawl_site
-from engine.exporter import export_to_google_doc, render_markdown_deck
+from engine.exporter import (
+    export_to_google_doc,
+    get_gdocs_status,
+    render_markdown_deck,
+    render_multitab_html,
+    resolve_gdocs_bin,
+)
 from engine.generator import generate_page_schema
 from engine.models import SiteAnalysisResult
 from engine.validator import extract_graph_topology, validate_schema
@@ -59,9 +66,12 @@ async def studio() -> FileResponse:
 
 @app.get("/api/health")
 async def health() -> Dict[str, Any]:
+    gdocs = get_gdocs_status()
     return {
         "status": "ok",
-        "gdocs_available": shutil.which("gdocs") is not None,
+        "gdocs_available": gdocs["available"],
+        "gdocs_authenticated": gdocs["authenticated"],
+        "gdocs_status": gdocs["status_text"],
     }
 
 
@@ -96,7 +106,7 @@ async def analyze(req: AnalyzeRequest) -> SiteAnalysisResult:
 
 @app.post("/api/export/gdocs")
 async def api_export_gdocs(req: ExportGDocsRequest) -> Dict[str, Any]:
-    if shutil.which("gdocs") is None:
+    if not resolve_gdocs_bin():
         raise HTTPException(status_code=501, detail="gdocs CLI is not installed on this host.")
     loop = asyncio.get_running_loop()
     try:
@@ -107,14 +117,69 @@ async def api_export_gdocs(req: ExportGDocsRequest) -> Dict[str, Any]:
             req.doc_title or "",
         )
         return result
+    except PermissionError as exc:
+        raise HTTPException(status_code=401, detail=str(exc))
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Google Docs export failed: {exc}")
+
+
+@app.post("/api/gdocs/login")
+async def api_gdocs_login() -> Dict[str, Any]:
+    gdocs_bin = resolve_gdocs_bin()
+    if not gdocs_bin:
+        raise HTTPException(status_code=501, detail="gdocs CLI is not installed on this host.")
+    status = get_gdocs_status()
+    if status["authenticated"]:
+        return {"authenticated": True, "url": None, "message": status["status_text"]}
+
+    try:
+        proc = subprocess.Popen(
+            [gdocs_bin, "auth", "login"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+        )
+        url: Optional[str] = None
+        lines: List[str] = []
+        if proc.stdout is not None:
+            loop = asyncio.get_running_loop()
+
+            def _read_login_banner() -> None:
+                nonlocal url
+                assert proc.stdout is not None
+                for _ in range(12):
+                    line = proc.stdout.readline()
+                    if not line:
+                        break
+                    lines.append(line.strip())
+                    m = re.search(r"https://\S+", line)
+                    if m:
+                        url = m.group(0).rstrip(".,)")
+                        break
+
+            try:
+                await asyncio.wait_for(loop.run_in_executor(None, _read_login_banner), timeout=3.0)
+            except asyncio.TimeoutError:
+                pass
+        return {
+            "authenticated": False,
+            "url": url,
+            "message": "\n".join(lines) or "Started gdocs auth login; complete OAuth in your browser.",
+        }
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Failed to start gdocs auth login: {exc}")
 
 
 @app.post("/api/export/markdown")
 async def api_export_markdown(req: ExportGDocsRequest) -> PlainTextResponse:
     md = render_markdown_deck(req.analysis)
     return PlainTextResponse(md, media_type="text/markdown")
+
+
+@app.post("/api/export/html")
+async def api_export_html(req: ExportGDocsRequest) -> HTMLResponse:
+    html_doc = render_multitab_html(req.analysis, req.doc_title or "")
+    return HTMLResponse(html_doc, media_type="text/html")
 
 
 @app.post("/api/validate")

@@ -127,3 +127,108 @@ def test_validator_catches_dangling_id():
     assert score < 100
     nodes, _ = extract_graph_topology(bad)
     assert len(nodes) == 2
+
+
+def test_multitab_exporter_batches_and_html(monkeypatch):
+    from unittest.mock import MagicMock
+
+    from engine.exporter import (
+        _build_definition_batch,
+        _build_page_batch,
+        export_to_google_doc,
+        render_markdown_deck,
+        render_multitab_html,
+    )
+    from engine.models import SiteAnalysisResult
+
+    profile = _sample_profile()
+    page1 = generate_page_schema(
+        profile,
+        PageExtract(
+            requested_url="https://examplehotel.com/",
+            canonical_url="https://examplehotel.com/",
+            page_type="home",
+            tab_title="Home Page Schema",
+            title="Example Boutique Hotel",
+        ),
+    )
+    page2 = generate_page_schema(
+        profile,
+        PageExtract(
+            requested_url="https://examplehotel.com/amenities-experiences/",
+            canonical_url="https://examplehotel.com/amenities/",
+            redirected_from="https://examplehotel.com/amenities-experiences/",
+            page_type="amenities",
+            tab_title="Amenities Page Schema",
+            faqs=[FAQItem(question="Breakfast included?", answer="Yes, daily continental breakfast.")],
+        ),
+    )
+    analysis = SiteAnalysisResult(
+        profile=profile,
+        pages=[page1, page2],
+        average_score=95,
+        total_nodes=8,
+        total_existing_types=0,
+        total_generated_types=7,
+    )
+
+    def_ops = _build_definition_batch(analysis)
+    assert any(op.get("op") == "insert-table" for op in def_ops)
+    assert any(op.get("op") == "style-table" for op in def_ops)
+
+    pg_ops = _build_page_batch(page2)
+    assert any(op.get("op") == "insert-table" for op in pg_ops)
+    assert any(op.get("op") == "bullet-list" for op in pg_ops)
+    assert any("redirects (301)" in json.dumps(op) for op in pg_ops)
+
+    md = render_markdown_deck(analysis)
+    assert "Page Tabs Overview" in md
+    assert "Amenities Page Schema" in md
+
+    html_doc = render_multitab_html(analysis)
+    assert "<!DOCTYPE html>" in html_doc
+    assert "Example Boutique Hotel" in html_doc
+    assert "Home Page Schema" in html_doc
+    assert "Amenities Page Schema" in html_doc
+
+    monkeypatch.setattr("engine.exporter.resolve_gdocs_bin", lambda: "/usr/local/bin/gdocs")
+    calls = []
+
+    def fake_run(cmd, capture_output=True, text=True, check=True):
+        calls.append(cmd)
+        res = MagicMock()
+        if cmd[1:3] == ["mutate", "create"]:
+            res.stdout = json.dumps({"id": "doc-123"})
+        elif cmd[1:3] == ["mutate", "create-tab"]:
+            idx = cmd[cmd.index("--index") + 1]
+            res.stdout = json.dumps({"tabId": f"t.{idx}"})
+        else:
+            res.stdout = "{}"
+        res.stderr = ""
+        return res
+
+    monkeypatch.setattr("engine.exporter.subprocess.run", fake_run)
+    out = export_to_google_doc(analysis, doc_title="Custom Title")
+    assert out["doc_id"] == "doc-123"
+    assert out["title"] == "Custom Title"
+    assert len(out["tabs"]) == 3
+    assert [t["tab_id"] for t in out["tabs"]] == ["t.0", "t.1", "t.2"]
+    assert any("--auto-fit-tables" in c for c in calls)
+
+
+def test_api_health_and_export_endpoints(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    import app as studio_app
+
+    client = TestClient(studio_app.app)
+    monkeypatch.setattr(
+        studio_app,
+        "get_gdocs_status",
+        lambda: {"available": True, "authenticated": False, "bin_path": "/bin/gdocs", "status_text": "Not logged in"},
+    )
+    resp = client.get("/api/health")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["gdocs_available"] is True
+    assert body["gdocs_authenticated"] is False

@@ -39,6 +39,8 @@ const state = {
   gridSnap: 20,
 
   gdocsAvailable: false,
+  gdocsAuthenticated: false,
+  gdocsStatusText: "",
   logs: [],
 };
 
@@ -111,7 +113,13 @@ async function init() {
     const res = await fetch("/api/health");
     const data = await res.json();
     state.gdocsAvailable = Boolean(data.gdocs_available);
-    addLog(`API health OK (gdocs CLI: ${state.gdocsAvailable ? "ready" : "unavailable"})`);
+    state.gdocsAuthenticated = Boolean(data.gdocs_authenticated);
+    state.gdocsStatusText = data.gdocs_status || "";
+    addLog(
+      `API health OK (gdocs CLI: ${
+        !state.gdocsAvailable ? "unavailable" : state.gdocsAuthenticated ? "authenticated" : "login required"
+      })`,
+    );
   } catch {
     addLog("API health check offline — local relational mode active");
   }
@@ -1203,9 +1211,44 @@ function renderCommandResults() {
 
 /* ---------- EXPORT & SHARE DIALOGS ---------- */
 
-function openExportDialog() {
+async function refreshGdocsHealth() {
+  try {
+    const res = await fetch("/api/health");
+    if (!res.ok) return;
+    const data = await res.json();
+    state.gdocsAvailable = Boolean(data.gdocs_available);
+    state.gdocsAuthenticated = Boolean(data.gdocs_authenticated);
+    state.gdocsStatusText = data.gdocs_status || "";
+  } catch {
+    // Keep existing flags if offline
+  }
+}
+
+async function openExportDialog() {
   el("dialogTitle").textContent = "Export Schema";
+  el("exportBackdrop").classList.remove("hidden");
+  await refreshGdocsHealth();
+
   const hasWeb = Boolean(state.webAnalysis);
+  const siteName = hasWeb ? state.webAnalysis.profile.site_name || "Website" : "";
+  const defaultTitle = hasWeb ? `${siteName} - Schema Optimization` : "";
+  const tabCount = hasWeb ? state.webAnalysis.pages.length + 1 : 0;
+
+  let gdocsHelpText = "Crawl a website URL first (in AI Prompt) to generate a multi-tab Google Doc.";
+  if (hasWeb && !state.gdocsAvailable) {
+    gdocsHelpText = "gdocs CLI was not found on this host. You can still download the Multi-Tab HTML pack or Markdown Deck.";
+  } else if (hasWeb && state.gdocsAvailable && !state.gdocsAuthenticated) {
+    gdocsHelpText = `Ready to export "${escapeHtml(siteName)}" (${tabCount} tabs: Definition + ${state.webAnalysis.pages.length} page schemas). Sign in to Google Docs when prompted.`;
+  } else if (hasWeb && state.gdocsAvailable && state.gdocsAuthenticated) {
+    gdocsHelpText = `Ready to publish "${escapeHtml(siteName)}" (${tabCount} tabs: Definition + ${state.webAnalysis.pages.length} page schemas) via gdocs CLI.`;
+  }
+
+  const tabPills = hasWeb
+    ? ["Definition", ...state.webAnalysis.pages.map((p) => p.tab_title)]
+        .map((t) => `<span class="sc-badge" style="font-size:10px;">${escapeHtml(t)}</span>`)
+        .join("")
+    : "";
+
   el("exportDialogBody").innerHTML = `
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
       <button id="expSqlBtn" class="sc-btn" type="button">Download SQL (.sql)</button>
@@ -1214,13 +1257,32 @@ function openExportDialog() {
       <button id="expMdBtn" class="sc-btn" type="button" ${hasWeb ? "" : "disabled"}>Markdown Deck (.md)</button>
     </div>
     <div style="border-top:1px solid var(--border-hairline);padding-top:12px;display:flex;flex-direction:column;gap:8px;">
-      <div class="section-label" style="margin:0;">Google Docs Multi-Tab Export</div>
-      <div style="font-size:12px;color:var(--text-muted);">${hasWeb && state.gdocsAvailable ? `Ready to publish "${escapeHtml(state.webAnalysis.profile.site_name)}" (${state.webAnalysis.pages.length} tabs) via gdocs CLI.` : "Crawl a website URL first (in AI Prompt) to generate a multi-tab Google Doc."}</div>
-      <button id="expGdocsBtn" class="sc-btn sc-btn-primary" type="button" ${hasWeb && state.gdocsAvailable ? "" : "disabled"}>Create Multi-Tab Google Doc</button>
-      <div id="gdocsExportStatus" class="mono" style="font-size:11px;color:var(--text-secondary);"></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <div class="section-label" style="margin:0;">Google Docs Multi-Tab Export</div>
+        ${
+          state.gdocsAvailable
+            ? `<span class="sc-badge" style="font-size:10px;">${state.gdocsAuthenticated ? "gdocs authenticated" : "gdocs auth needed"}</span>`
+            : `<span class="sc-badge" style="font-size:10px;">gdocs CLI missing</span>`
+        }
+      </div>
+      <div style="font-size:12px;color:var(--text-muted);">${gdocsHelpText}</div>
+      ${
+        hasWeb
+          ? `<input id="expGdocsTitleInput" class="sc-input" type="text" value="${escapeHtml(defaultTitle)}" placeholder="Google Doc title" />
+             <div style="display:flex;flex-wrap:wrap;gap:4px;max-height:68px;overflow:auto;">${tabPills}</div>`
+          : ""
+      }
+      <div style="display:grid;grid-template-columns:1fr auto;gap:8px;">
+        <button id="expGdocsBtn" class="sc-btn sc-btn-primary" type="button" ${hasWeb && state.gdocsAvailable ? "" : "disabled"}>Create Multi-Tab Google Doc</button>
+        <button id="expHtmlBtn" class="sc-btn" type="button" ${hasWeb ? "" : "disabled"} title="Google Docs & Print-ready multi-tab HTML">Multi-Tab HTML (.html)</button>
+      </div>
+      <div id="gdocsLoginWrap" class="hidden" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <button id="expGdocsLoginBtn" class="sc-btn sc-btn-sm" type="button">Sign in to Google Docs</button>
+        <span id="gdocsLoginLink" class="mono" style="font-size:11px;color:var(--text-secondary);"></span>
+      </div>
+      <div id="gdocsExportStatus" class="mono" style="font-size:11px;color:var(--text-secondary);line-height:1.5;"></div>
     </div>
   `;
-  el("exportBackdrop").classList.remove("hidden");
 
   el("expSqlBtn").addEventListener("click", () => downloadFile(`${state.schema.name}.sql`, generateSQL(state.schema, state.dialect), "text/plain"));
   el("expPrismaBtn").addEventListener("click", () => downloadFile(`${state.schema.name}.prisma`, generatePrisma(state.schema, state.dialect), "text/plain"));
@@ -1235,24 +1297,80 @@ function openExportDialog() {
     downloadFile(`${state.schema.name}-schema.md`, await res.text(), "text/markdown");
   });
 
+  el("expHtmlBtn")?.addEventListener("click", async () => {
+    const docTitle = el("expGdocsTitleInput")?.value?.trim() || "";
+    const res = await fetch("/api/export/html", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ analysis: state.webAnalysis, doc_title: docTitle || null }),
+    });
+    downloadFile(`${state.schema.name}-multitab.html`, await res.text(), "text/html");
+    showToast("Downloaded Multi-Tab HTML pack");
+  });
+
+  if (hasWeb && state.gdocsAvailable && !state.gdocsAuthenticated) {
+    el("gdocsLoginWrap")?.classList.remove("hidden");
+  }
+
+  el("expGdocsLoginBtn")?.addEventListener("click", async () => {
+    const btn = el("expGdocsLoginBtn");
+    const linkEl = el("gdocsLoginLink");
+    btn.disabled = true;
+    linkEl.textContent = "Starting Google OAuth...";
+    try {
+      const res = await fetch("/api/gdocs/login", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "Login failed");
+      if (data.authenticated) {
+        state.gdocsAuthenticated = true;
+        linkEl.textContent = "Authenticated! Click Create Multi-Tab Google Doc.";
+        showToast("Google Docs authenticated");
+      } else if (data.url) {
+        linkEl.innerHTML = `<a href="${escapeHtml(data.url)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);">Open Google OAuth Sign-In</a>`;
+      } else {
+        linkEl.textContent = data.message || "Complete sign-in in browser, then retry.";
+      }
+    } catch (err) {
+      linkEl.textContent = err.message;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
   el("expGdocsBtn")?.addEventListener("click", async () => {
-    el("expGdocsBtn").disabled = true;
-    el("gdocsExportStatus").textContent = "Publishing tabs to Google Docs...";
+    const btn = el("expGdocsBtn");
+    const statusEl = el("gdocsExportStatus");
+    const docTitle = el("expGdocsTitleInput")?.value?.trim() || "";
+    btn.disabled = true;
+    statusEl.textContent = `Publishing ${tabCount} tabs to Google Docs...`;
     try {
       const res = await fetch("/api/export/gdocs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ analysis: state.webAnalysis }),
+        body: JSON.stringify({ analysis: state.webAnalysis, doc_title: docTitle || null }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || "Export failed");
-      el("gdocsExportStatus").innerHTML = `Created: <a href="${escapeHtml(data.url)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);">${escapeHtml(data.url)}</a>`;
-      addLog(`Exported Google Doc: ${data.url}`);
+      if (!res.ok) {
+        if (res.status === 401) {
+          el("gdocsLoginWrap")?.classList.remove("hidden");
+        }
+        throw new Error(data.detail || "Export failed");
+      }
+      const tabLinks = Array.isArray(data.tabs)
+        ? data.tabs
+            .map((t) => `<a href="${escapeHtml(t.url)}" target="_blank" rel="noopener noreferrer" class="sc-badge" style="font-size:10px;text-decoration:none;">${escapeHtml(t.title)}</a>`)
+            .join(" ")
+        : "";
+      statusEl.innerHTML = `
+        <div>Created: <a href="${escapeHtml(data.url)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);">${escapeHtml(data.url)}</a></div>
+        ${tabLinks ? `<div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:4px;">${tabLinks}</div>` : ""}
+      `;
+      addLog(`Exported Google Doc (${data.tabs?.length || 1} tabs): ${data.url}`);
       showToast("Google Doc created");
     } catch (err) {
-      el("gdocsExportStatus").textContent = err.message;
+      statusEl.textContent = err.message;
     } finally {
-      el("expGdocsBtn").disabled = false;
+      btn.disabled = false;
     }
   });
 }
