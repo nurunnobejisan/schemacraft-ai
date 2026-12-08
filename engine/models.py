@@ -65,6 +65,49 @@ class AddressInfo(BaseModel):
     country: str = "US"
 
 
+class BreadcrumbItem(BaseModel):
+    name: str
+    url: str = ""
+
+
+class NAPInfo(BaseModel):
+    name: str = ""
+    address: str = ""
+    phone: str = ""
+    email: str = ""
+
+
+class PriceItem(BaseModel):
+    amount: Optional[float] = None
+    currency: str = ""
+    raw_text: str = ""
+    context: str = ""
+
+
+class RatingItem(BaseModel):
+    rating_value: Optional[float] = None
+    best_rating: Optional[float] = 5.0
+    review_count: Optional[int] = None
+    raw_text: str = ""
+
+
+class CrawlConfig(BaseModel):
+    max_pages: int = Field(default=8, ge=1, le=200)
+    max_depth: int = Field(default=3, ge=0, le=10)
+    concurrency: int = Field(default=4, ge=1, le=20)
+    delay_s: float = Field(default=0.1, ge=0.0, le=30.0)
+    timeout_s: float = Field(default=15.0, ge=1.0, le=120.0)
+    respect_robots: bool = True
+    use_playwright_fallback: bool = False
+    user_agent: str = ""
+
+
+class CrawlError(BaseModel):
+    url: str
+    stage: str = "fetch"
+    error: str
+
+
 class SiteProfile(BaseModel):
     base_url: str
     site_name: str = ""
@@ -93,28 +136,42 @@ class SiteProfile(BaseModel):
     amenities: List[Dict[str, Any]] = Field(default_factory=list)
 
 
-class PageExtract(BaseModel):
+class PageData(BaseModel):
     requested_url: str
     canonical_url: str
     redirected_from: Optional[str] = None
+    depth: int = 0
+    fetch_method: str = "httpx"  # httpx | playwright
+    status_code: int = 200
     page_type: str = "generic"
     tab_title: str = ""
     title: str = ""
     meta_description: str = ""
     h1: str = ""
+    headings: Dict[str, List[str]] = Field(default_factory=lambda: {"h1": [], "h2": [], "h3": []})
+    breadcrumbs: List[BreadcrumbItem] = Field(default_factory=list)
     og_image: str = ""
     og_image_width: Optional[int] = None
     og_image_height: Optional[int] = None
     og_image_caption: str = ""
     paragraphs: List[str] = Field(default_factory=list)
     list_items: List[str] = Field(default_factory=list)
+    visible_text: str = ""
+    nap: NAPInfo = Field(default_factory=NAPInfo)
+    social_links: List[str] = Field(default_factory=list)
     faqs: List[FAQItem] = Field(default_factory=list)
     images: List[ImageItem] = Field(default_factory=list)
+    prices: List[PriceItem] = Field(default_factory=list)
+    ratings: List[RatingItem] = Field(default_factory=list)
+    hours: List[str] = Field(default_factory=list)
     venues: List[VenueItem] = Field(default_factory=list)
     rooms: List[RoomItem] = Field(default_factory=list)
     offers: List[OfferItem] = Field(default_factory=list)
     attractions: List[AttractionItem] = Field(default_factory=list)
     existing_jsonld: List[Dict[str, Any]] = Field(default_factory=list)
+
+
+PageExtract = PageData
 
 
 class ValidationCheck(BaseModel):
@@ -149,3 +206,11 @@ class SiteAnalysisResult(BaseModel):
     total_nodes: int
     total_existing_types: int
     total_generated_types: int
+
+
+class CrawlReport(BaseModel):
+    profile: SiteProfile
+    pages: List[PageData]
+    errors: List[CrawlError] = Field(default_factory=list)
+    skipped_robots: List[str] = Field(default_factory=list)
+    discovered_urls: List[str] = Field(default_factory=list)

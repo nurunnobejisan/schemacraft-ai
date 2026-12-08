@@ -2,9 +2,12 @@
 
 import asyncio
 import json
+import logging
 import re
+from collections import deque
 from typing import Any, Dict, List, Optional, Set, Tuple
-from urllib.parse import urljoin, urlparse
+from urllib.parse import parse_qsl, urlencode, urljoin, urlparse, urlunparse
+from urllib.robotparser import RobotFileParser
 
 import httpx
 from bs4 import BeautifulSoup
@@ -13,14 +16,23 @@ from .classifier import classify_page
 from .models import (
     AddressInfo,
     AttractionItem,
+    BreadcrumbItem,
+    CrawlConfig,
+    CrawlError,
+    CrawlReport,
     FAQItem,
     ImageItem,
+    NAPInfo,
     OfferItem,
-    PageExtract,
+    PageData,
+    PriceItem,
+    RatingItem,
     RoomItem,
     SiteProfile,
     VenueItem,
 )
+
+logger = logging.getLogger(__name__)
 
 USER_AGENT = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
@@ -43,6 +55,62 @@ SKIP_SLUGS = {
     "checkout",
 }
 
+ASSET_EXTENSIONS = (
+    ".pdf",
+    ".jpg",
+    ".jpeg",
+    ".png",
+    ".gif",
+    ".webp",
+    ".avif",
+    ".svg",
+    ".ico",
+    ".css",
+    ".js",
+    ".mjs",
+    ".woff",
+    ".woff2",
+    ".ttf",
+    ".eot",
+    ".mp4",
+    ".webm",
+    ".mp3",
+    ".wav",
+    ".zip",
+    ".gz",
+    ".xml",
+    ".json",
+)
+
+TRACKING_QUERY_PREFIXES = ("utm_", "mtm_", "pk_", "hsa_")
+TRACKING_QUERY_KEYS = {
+    "fbclid",
+    "gclid",
+    "dclid",
+    "msclkid",
+    "yclid",
+    "mc_cid",
+    "mc_eid",
+    "_ga",
+    "_gl",
+    "ref",
+    "referrer",
+    "igshid",
+    "si",
+}
+
+SOCIAL_DOMAINS = (
+    "instagram.com/",
+    "facebook.com/",
+    "linkedin.com/",
+    "twitter.com/",
+    "x.com/",
+    "youtube.com/",
+    "tiktok.com/",
+    "pinterest.com/",
+    "github.com/",
+)
+
 US_ADDRESS_RE = re.compile(
     r"(\d{1,6}\s+[A-Za-z0-9.\s'-]{3,50}?(?:Street|St|Avenue|Ave|Boulevard|Blvd|Road|Rd|Drive|Dr|Lane|Ln|Way|Pike|Court|Ct|Place|Pl|Square|Sq|Parkway|Pkwy)\.?)"
     r"[,\s]+([A-Za-z.\s'-]{2,35})[,\s]+([A-Z]{2})\s+(\d{5}(?:-\d{4})?)",
@@ -53,19 +121,68 @@ EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 SQFT_RE = re.compile(r"(\d[\d,]*)\s*(?:sq\.?\s*ft\.?|square\s+feet)", re.I)
 CAP_RE = re.compile(r"(?:up\s+to|capacity\s*(?:of|:)?|seats?)\s*(\d{1,4})\s*(?:guests?|people)?", re.I)
 ROOMS_COUNT_RE = re.compile(r"(\d{2,4})\s+(?:luxurious\s+|boutique\s+|guest\s*)?(?:rooms|guestrooms|rooms\s+and\s+suites)", re.I)
+PRICE_RE = re.compile(
+    r"(?:(\$|€|£|৳)\s*(\d{1,3}(?:,\d{3})*(?:\.\d{2})?|\d+(?:\.\d{2})?)"
+    r"|\b(USD|EUR|GBP|BDT|CAD|AUD)\s*(\d{1,3}(?:,\d{3})*(?:\.\d{2})?|\d+(?:\.\d{2})?))",
+    re.I,
+)
+RATING_RE = re.compile(
+    r"(\d(?:\.\d{1,2})?)\s*(?:/|out\s+of)\s*(\d(?:\.\d{1,2})?)(?:\s*stars?)?"
+    r"(?:[^.]{0,40}?\(?(\d[\d,]*)\s+reviews?\)?)?",
+    re.I,
+)
+HOURS_RE = re.compile(
+    r"\b(?:Mon(?:day)?|Tue(?:sday)?|Wed(?:nesday)?|Thu(?:rsday)?|Fri(?:day)?|Sat(?:urday)?|Sun(?:day)?|Daily)"
+    r"(?:\s*[-–to]+\s*(?:Mon(?:day)?|Tue(?:sday)?|Wed(?:nesday)?|Thu(?:rsday)?|Fri(?:day)?|Sat(?:urday)?|Sun(?:day)?))?"
+    r"[:\s]+(?:\d{1,2}(?::\d{2})?\s*(?:AM|PM|am|pm)?\s*[-–to]+\s*\d{1,2}(?::\d{2})?\s*(?:AM|PM|am|pm)|24\s*hours|Closed)",
+    re.I,
+)
+
+CURRENCY_SYMBOL_MAP = {"$": "USD", "€": "EUR", "£": "GBP", "৳": "BDT"}
 
 
 def normalize_url(raw: str) -> str:
+    """Normalize URL scheme, host casing, trailing slash, fragments, and tracking query parameters."""
     raw = raw.strip()
+    if not raw:
+        return ""
     if not raw.startswith(("http://", "https://")):
         raw = "https://" + raw
     parsed = urlparse(raw)
-    scheme = parsed.scheme or "https"
-    netloc = parsed.netloc
+    scheme = (parsed.scheme or "https").lower()
+    netloc = parsed.netloc.lower()
     path = parsed.path or "/"
     if not path.endswith("/") and "." not in path.split("/")[-1]:
         path += "/"
-    return f"{scheme}://{netloc}{path}"
+
+    kept_params: List[Tuple[str, str]] = []
+    if parsed.query:
+        for k, v in parse_qsl(parsed.query, keep_blank_values=False):
+            kl = k.lower()
+            if kl in TRACKING_QUERY_KEYS or kl.startswith(TRACKING_QUERY_PREFIXES):
+                continue
+            kept_params.append((k, v))
+        kept_params.sort(key=lambda item: item[0].lower())
+
+    query = urlencode(kept_params, doseq=True)
+    return urlunparse((scheme, netloc, path, "", query, ""))
+
+
+def is_asset_url(url: str) -> bool:
+    """Return True if URL points to a non-HTML static asset or blocked utility slug."""
+    parsed = urlparse(url)
+    path = parsed.path.strip("/").lower()
+    if any(path.endswith(ext) for ext in ASSET_EXTENSIONS):
+        return True
+    if any(slug == part or slug in path for part in path.split("/") for slug in SKIP_SLUGS):
+        return True
+    return False
+
+
+def _same_site(url: str, base_url: str) -> bool:
+    base_host = urlparse(base_url).netloc.lower().lstrip("www.")
+    host = urlparse(url).netloc.lower().lstrip("www.")
+    return bool(host) and host == base_host
 
 
 def _clean_text(s: str) -> str:
@@ -96,7 +213,8 @@ def _parse_jsonld_blocks(soup: BeautifulSoup) -> List[Dict[str, Any]]:
                 blocks.extend([x for x in data if isinstance(x, dict)])
             elif isinstance(data, dict):
                 blocks.append(data)
-        except Exception:
+        except Exception as exc:
+            logger.warning("Skipping malformed JSON-LD block: %s", exc)
             continue
     return blocks
 
@@ -111,47 +229,124 @@ def _flatten_graph(blocks: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return nodes
 
 
-async def _fetch_sitemap_urls(client: httpx.AsyncClient, base_url: str) -> List[str]:
-    found: List[str] = []
-    for sm in ("sitemap_index.xml", "page-sitemap.xml", "sitemap.xml"):
+class RobotsPolicy:
+    """Parsed robots.txt wrapper exposing disallow checks, sitemaps, and crawl delay."""
+
+    def __init__(
+        self,
+        parser: Optional[RobotFileParser] = None,
+        sitemaps: Optional[List[str]] = None,
+        crawl_delay: Optional[float] = None,
+        user_agent: str = USER_AGENT,
+    ) -> None:
+        self._parser = parser
+        self.sitemaps = sitemaps or []
+        self.crawl_delay = crawl_delay
+        self.user_agent = user_agent
+
+    def can_fetch(self, url: str) -> bool:
+        if self._parser is None:
+            return True
         try:
-            r = await client.get(urljoin(base_url, sm), timeout=10.0)
-            if r.status_code == 200 and "<loc>" in r.text:
-                locs = re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", r.text)
-                for loc in locs:
-                    if loc.endswith(".xml") and ("page" in loc or "post" not in loc):
-                        try:
-                            sub = await client.get(loc, timeout=10.0)
-                            if sub.status_code == 200:
-                                found.extend(re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", sub.text))
-                        except Exception:
-                            pass
-                    elif not loc.endswith(".xml"):
-                        found.append(loc)
-                if found:
-                    break
+            return self._parser.can_fetch(self.user_agent, url)
         except Exception:
+            return True
+
+
+async def fetch_robots_policy(
+    client: httpx.AsyncClient,
+    base_url: str,
+    user_agent: str = USER_AGENT,
+    timeout_s: float = 10.0,
+) -> RobotsPolicy:
+    """Fetch and parse robots.txt for the target site; fail-open if unavailable."""
+    robots_url = urljoin(base_url, "/robots.txt")
+    try:
+        resp = await client.get(robots_url, timeout=timeout_s, follow_redirects=True)
+        if resp.status_code >= 400 or not resp.text.strip():
+            return RobotsPolicy(user_agent=user_agent)
+        lines = resp.text.splitlines()
+        rp = RobotFileParser()
+        rp.set_url(robots_url)
+        rp.parse(lines)
+
+        sitemaps: List[str] = []
+        for line in lines:
+            stripped = line.strip()
+            if stripped.lower().startswith("sitemap:"):
+                sm_url = stripped.split(":", 1)[1].strip()
+                if sm_url and sm_url not in sitemaps:
+                    sitemaps.append(sm_url)
+
+        delay: Optional[float] = None
+        try:
+            raw_delay = rp.crawl_delay(user_agent)
+            if raw_delay is not None:
+                delay = float(raw_delay)
+        except Exception:
+            delay = None
+
+        return RobotsPolicy(parser=rp, sitemaps=sitemaps, crawl_delay=delay, user_agent=user_agent)
+    except Exception as exc:
+        logger.info("robots.txt unavailable at %s (%s); proceeding with defaults", robots_url, exc)
+        return RobotsPolicy(user_agent=user_agent)
+
+
+async def _fetch_sitemap_urls(
+    client: httpx.AsyncClient,
+    base_url: str,
+    extra_sitemaps: Optional[List[str]] = None,
+    timeout_s: float = 10.0,
+    max_urls: int = 200,
+) -> List[str]:
+    """Discover page URLs from robots.txt Sitemap directives and standard sitemap paths."""
+    candidates: List[str] = list(extra_sitemaps or [])
+    for sm in ("sitemap_index.xml", "page-sitemap.xml", "sitemap.xml"):
+        sm_url = urljoin(base_url, sm)
+        if sm_url not in candidates:
+            candidates.append(sm_url)
+
+    found: List[str] = []
+    seen_sitemaps: Set[str] = set()
+    queue: deque[str] = deque(candidates)
+
+    while queue and len(found) < max_urls:
+        sm_url = queue.popleft()
+        if sm_url in seen_sitemaps:
+            continue
+        seen_sitemaps.add(sm_url)
+        try:
+            r = await client.get(sm_url, timeout=timeout_s, follow_redirects=True)
+            if r.status_code != 200 or "<loc>" not in r.text:
+                continue
+            locs = re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", r.text)
+            for loc in locs:
+                if loc.endswith(".xml") or "sitemap" in loc.lower():
+                    if loc not in seen_sitemaps and len(seen_sitemaps) < 15:
+                        queue.append(loc)
+                else:
+                    found.append(loc)
+                    if len(found) >= max_urls:
+                        break
+        except Exception as exc:
+            logger.debug("Sitemap fetch failed for %s: %s", sm_url, exc)
             continue
     return found
 
 
 def _filter_candidate_urls(urls: List[str], base_url: str, max_pages: int) -> List[str]:
-    base_host = urlparse(base_url).netloc.lower().lstrip("www.")
     seen: Set[str] = set()
-    ordered: List[str] = [base_url]
-    seen.add(base_url.rstrip("/"))
+    ordered: List[str] = []
+    base_norm = normalize_url(base_url)
+    ordered.append(base_norm)
+    seen.add(base_norm.rstrip("/"))
 
     for u in urls:
-        p = urlparse(u)
-        host = p.netloc.lower().lstrip("www.")
-        if host != base_host:
-            continue
-        path = p.path.strip("/").lower()
-        if any(skip in path for skip in SKIP_SLUGS):
-            continue
-        if any(path.endswith(ext) for ext in (".pdf", ".jpg", ".png", ".webp", ".xml", ".css", ".js")):
-            continue
         norm = normalize_url(u)
+        if not norm or not _same_site(norm, base_url):
+            continue
+        if is_asset_url(norm):
+            continue
         key = norm.rstrip("/")
         if key not in seen:
             seen.add(key)
@@ -161,7 +356,43 @@ def _filter_candidate_urls(urls: List[str], base_url: str, max_pages: int) -> Li
     return ordered[:max_pages]
 
 
-async def _fetch_wp_venues(client: httpx.AsyncClient, base_url: str, soup: BeautifulSoup) -> List[VenueItem]:
+def _needs_playwright_fallback(html: str, soup: BeautifulSoup) -> bool:
+    """Detect empty client-side SPA shells that benefit from headless browser rendering."""
+    text = _clean_text(soup.get_text(" ", strip=True))
+    if len(text) >= 140:
+        return False
+    low = html.lower()
+    return any(
+        marker in low
+        for marker in ('id="root"', 'id="app"', 'id="__next"', "enable javascript", "window.__initial_state__")
+    )
+
+
+async def _fetch_with_playwright(url: str, timeout_s: float, user_agent: str) -> Optional[Tuple[str, str, int]]:
+    """Optional headless Playwright fallback for JS-rendered pages."""
+    try:
+        from playwright.async_api import async_playwright  # type: ignore[import-not-found]
+    except ImportError:
+        logger.info("Playwright is not installed; skipping JS fallback for %s", url)
+        return None
+
+    try:
+        async with async_playwright() as p:
+            browser = await p.chromium.launch(headless=True)
+            context = await browser.new_context(user_agent=user_agent)
+            page = await context.new_page()
+            resp = await page.goto(url, wait_until="networkidle", timeout=int(timeout_s * 1000))
+            html = await page.content()
+            final_url = page.url or url
+            status = resp.status if resp else 200
+            await browser.close()
+            return html, final_url, status
+    except Exception as exc:
+        logger.warning("Playwright fallback failed for %s: %s", url, exc)
+        return None
+
+
+async def _fetch_wp_venues(client: httpx.AsyncClient, base_url: str, soup: BeautifulSoup, timeout_s: float = 8.0) -> List[VenueItem]:
     """Fetch WordPress AJAX venue tabs when data-venue-id attributes exist (e.g. Elementor venues)."""
     venue_links = soup.select("a[data-venue-id]")
     if not venue_links:
@@ -175,7 +406,7 @@ async def _fetch_wp_venues(client: httpx.AsyncClient, base_url: str, soup: Beaut
             r = await client.post(
                 ajax_url,
                 data={"action": "load_venue_content", "venue_id": vid},
-                timeout=8.0,
+                timeout=timeout_s,
             )
             if r.status_code != 200:
                 return None
@@ -211,6 +442,241 @@ async def _fetch_wp_venues(client: httpx.AsyncClient, base_url: str, soup: Beaut
     return venues
 
 
+def _extract_headings(soup: BeautifulSoup) -> Dict[str, List[str]]:
+    out: Dict[str, List[str]] = {"h1": [], "h2": [], "h3": []}
+    for tag_name in ("h1", "h2", "h3"):
+        seen: Set[str] = set()
+        for el in soup.find_all(tag_name):
+            txt = _clean_text(el.get_text(" ", strip=True))
+            if txt and txt.lower() not in seen:
+                seen.add(txt.lower())
+                out[tag_name].append(txt)
+    return out
+
+
+def _extract_breadcrumbs(soup: BeautifulSoup, jsonld_nodes: List[Dict[str, Any]], base_url: str) -> List[BreadcrumbItem]:
+    crumbs: List[BreadcrumbItem] = []
+    seen: Set[str] = set()
+
+    for node in jsonld_nodes:
+        ntype = node.get("@type")
+        if ntype == "BreadcrumbList" and isinstance(node.get("itemListElement"), list):
+            for li in node["itemListElement"]:
+                if not isinstance(li, dict):
+                    continue
+                item_obj = li.get("item")
+                if isinstance(item_obj, dict):
+                    name = _clean_text(str(item_obj.get("name") or li.get("name") or ""))
+                    url = str(item_obj.get("@id") or item_obj.get("url") or "")
+                else:
+                    name = _clean_text(str(li.get("name") or ""))
+                    url = str(item_obj or li.get("url") or "")
+                if name and name.lower() not in seen:
+                    seen.add(name.lower())
+                    crumbs.append(BreadcrumbItem(name=name, url=url))
+            if crumbs:
+                return crumbs
+
+    selectors = (
+        'nav[aria-label*="breadcrumb" i] a, nav[aria-label*="breadcrumb" i] li, nav[aria-label*="breadcrumb" i] span, '
+        '.breadcrumb a, .breadcrumb li, .breadcrumb span, .breadcrumbs a, .breadcrumbs li, .breadcrumbs span, '
+        '[itemtype*="BreadcrumbList"] [itemprop="name"]'
+    )
+    for el in soup.select(selectors):
+        txt = _clean_text(el.get_text(" ", strip=True))
+        if not txt or len(txt) > 80 or txt in ("/", ">", "›", "»"):
+            continue
+        href = ""
+        if el.name == "a" and el.get("href"):
+            href = urljoin(base_url, el["href"].strip())
+        else:
+            a = el.find("a", href=True)
+            if a:
+                href = urljoin(base_url, a["href"].strip())
+        if txt.lower() not in seen:
+            seen.add(txt.lower())
+            crumbs.append(BreadcrumbItem(name=txt, url=href))
+    return crumbs[:12]
+
+
+def _extract_social_links(soup: BeautifulSoup, jsonld_nodes: List[Dict[str, Any]]) -> List[str]:
+    links: List[str] = []
+    seen: Set[str] = set()
+
+    for node in jsonld_nodes:
+        same_as = node.get("sameAs")
+        if isinstance(same_as, list):
+            for s in same_as:
+                if isinstance(s, str) and s.startswith("http") and s not in seen:
+                    seen.add(s)
+                    links.append(s)
+
+    for a in soup.find_all("a", href=True):
+        href = a["href"].strip()
+        low = href.lower()
+        if any(dom in low for dom in SOCIAL_DOMAINS) and href.startswith("http") and href not in seen:
+            seen.add(href)
+            links.append(href)
+    return links[:20]
+
+
+def _extract_nap(soup: BeautifulSoup, jsonld_nodes: List[Dict[str, Any]], visible_text: str) -> NAPInfo:
+    nap = NAPInfo()
+    for node in jsonld_nodes:
+        if not nap.name and node.get("name"):
+            ntype = node.get("@type")
+            types = ntype if isinstance(ntype, list) else [ntype]
+            if any(t in ("Organization", "LocalBusiness", "Hotel", "Restaurant", "Store") for t in types):
+                nap.name = _clean_text(str(node["name"]))
+        if not nap.phone and node.get("telephone"):
+            nap.phone = _clean_text(str(node["telephone"]))
+        if not nap.email and node.get("email"):
+            nap.email = _clean_text(str(node["email"]))
+        if not nap.address and isinstance(node.get("address"), dict):
+            a = node["address"]
+            parts = [a.get("streetAddress", ""), a.get("addressLocality", ""), a.get("addressRegion", ""), a.get("postalCode", "")]
+            addr = _clean_text(", ".join(p for p in parts if p))
+            if addr:
+                nap.address = addr
+
+    for a in soup.find_all("a", href=True):
+        href = a["href"].strip()
+        low = href.lower()
+        if low.startswith("tel:") and not nap.phone:
+            nap.phone = href.replace("tel:", "").replace("%20", " ").strip()
+        elif low.startswith("mailto:") and not nap.email:
+            nap.email = href.replace("mailto:", "").split("?")[0].strip()
+
+    if not nap.address:
+        addr_el = soup.find("address") or soup.select_one('[itemprop="address"]')
+        if addr_el:
+            cand = _clean_text(addr_el.get_text(" ", strip=True))
+            if 10 <= len(cand) <= 180:
+                nap.address = cand
+    if not nap.address:
+        m = US_ADDRESS_RE.search(visible_text)
+        if m:
+            nap.address = _clean_text(m.group(0))
+    if not nap.phone:
+        pm = PHONE_RE.search(visible_text)
+        if pm:
+            nap.phone = pm.group(0)
+    if not nap.email:
+        em = EMAIL_RE.search(visible_text)
+        if em:
+            nap.email = em.group(0)
+    return nap
+
+
+def _extract_prices(jsonld_nodes: List[Dict[str, Any]], visible_text: str) -> List[PriceItem]:
+    prices: List[PriceItem] = []
+    seen: Set[str] = set()
+
+    for node in jsonld_nodes:
+        offers = node.get("offers")
+        offer_list = offers if isinstance(offers, list) else ([offers] if isinstance(offers, dict) else [])
+        for off in offer_list:
+            if not isinstance(off, dict):
+                continue
+            raw_p = off.get("price")
+            curr = str(off.get("priceCurrency") or "")
+            if raw_p is not None:
+                try:
+                    amt = float(str(raw_p).replace(",", ""))
+                    raw_txt = f"{curr} {raw_p}".strip()
+                    if raw_txt not in seen:
+                        seen.add(raw_txt)
+                        prices.append(PriceItem(amount=amt, currency=curr, raw_text=raw_txt, context="jsonld_offer"))
+                except ValueError:
+                    pass
+
+    for m in PRICE_RE.finditer(visible_text):
+        sym, sym_amt, code, code_amt = m.groups()
+        curr = CURRENCY_SYMBOL_MAP.get(sym or "", (code or "").upper())
+        amt_str = sym_amt or code_amt or ""
+        try:
+            amt = float(amt_str.replace(",", ""))
+        except ValueError:
+            continue
+        raw_txt = _clean_text(m.group(0))
+        start = max(0, m.start() - 30)
+        end = min(len(visible_text), m.end() + 30)
+        ctx = _clean_text(visible_text[start:end])
+        if raw_txt not in seen:
+            seen.add(raw_txt)
+            prices.append(PriceItem(amount=amt, currency=curr, raw_text=raw_txt, context=ctx))
+        if len(prices) >= 20:
+            break
+    return prices
+
+
+def _extract_ratings(soup: BeautifulSoup, jsonld_nodes: List[Dict[str, Any]], visible_text: str) -> List[RatingItem]:
+    ratings: List[RatingItem] = []
+    seen: Set[str] = set()
+
+    for node in jsonld_nodes:
+        agg = node.get("aggregateRating")
+        if isinstance(agg, dict) and agg.get("ratingValue") is not None:
+            try:
+                val = float(agg["ratingValue"])
+                best = float(agg.get("bestRating") or 5.0)
+                cnt = int(agg["reviewCount"]) if agg.get("reviewCount") is not None else None
+                key = f"{val}/{best}/{cnt}"
+                if key not in seen:
+                    seen.add(key)
+                    ratings.append(RatingItem(rating_value=val, best_rating=best, review_count=cnt, raw_text=f"{val}/{best}"))
+            except (TypeError, ValueError):
+                pass
+
+    for m in RATING_RE.finditer(visible_text):
+        try:
+            val = float(m.group(1))
+            best = float(m.group(2))
+            if best <= 0 or val > best or best > 10:
+                continue
+            cnt = int(m.group(3).replace(",", "")) if m.group(3) else None
+            key = f"{val}/{best}/{cnt}"
+            if key not in seen:
+                seen.add(key)
+                ratings.append(RatingItem(rating_value=val, best_rating=best, review_count=cnt, raw_text=_clean_text(m.group(0))))
+        except (TypeError, ValueError):
+            continue
+        if len(ratings) >= 10:
+            break
+    return ratings
+
+
+def _extract_hours(soup: BeautifulSoup, jsonld_nodes: List[Dict[str, Any]], visible_text: str) -> List[str]:
+    hours: List[str] = []
+    seen: Set[str] = set()
+
+    for node in jsonld_nodes:
+        oh = node.get("openingHours")
+        if isinstance(oh, str) and oh.strip() and oh not in seen:
+            seen.add(oh)
+            hours.append(oh.strip())
+        elif isinstance(oh, list):
+            for entry in oh:
+                if isinstance(entry, str) and entry.strip() and entry not in seen:
+                    seen.add(entry)
+                    hours.append(entry.strip())
+
+    for el in soup.select('[itemprop="openingHours"], .opening-hours, .hours'):
+        txt = _clean_text(el.get_text(" ", strip=True))
+        if txt and len(txt) <= 120 and txt not in seen:
+            seen.add(txt)
+            hours.append(txt)
+
+    for m in HOURS_RE.finditer(visible_text):
+        txt = _clean_text(m.group(0))
+        if txt not in seen:
+            seen.add(txt)
+            hours.append(txt)
+        if len(hours) >= 14:
+            break
+    return hours
+
+
 def _extract_faqs(soup: BeautifulSoup, jsonld_nodes: List[Dict[str, Any]]) -> List[FAQItem]:
     faqs: List[FAQItem] = []
     seen_q: Set[str] = set()
@@ -227,7 +693,25 @@ def _extract_faqs(soup: BeautifulSoup, jsonld_nodes: List[Dict[str, Any]]) -> Li
                         seen_q.add(qtext.lower())
                         faqs.append(FAQItem(question=qtext, answer=atext))
 
-    # 2. Harvest DOM question-answer pairs (Elementor accordions, headings ending with '?', dt/dd)
+    # 2. Harvest <details><summary> blocks
+    for det in soup.find_all("details"):
+        summ = det.find("summary")
+        if not summ:
+            continue
+        qtext = _clean_text(summ.get_text(" ", strip=True))
+        body_parts = []
+        for child in det.children:
+            if child is summ:
+                continue
+            txt = _clean_text(getattr(child, "get_text", lambda *a, **kw: str(child))(" ", strip=True) if hasattr(child, "get_text") else str(child))
+            if txt:
+                body_parts.append(txt)
+        atext = _clean_text(" ".join(body_parts))
+        if qtext and atext and len(atext) > 10 and qtext.lower() not in seen_q:
+            seen_q.add(qtext.lower())
+            faqs.append(FAQItem(question=qtext, answer=atext[:800]))
+
+    # 3. Harvest <dt>/<dd> definition lists
     for dt in soup.find_all("dt"):
         qtext = _clean_text(dt.get_text(" ", strip=True))
         dd = dt.find_next_sibling("dd")
@@ -236,14 +720,13 @@ def _extract_faqs(soup: BeautifulSoup, jsonld_nodes: List[Dict[str, Any]]) -> Li
             seen_q.add(qtext.lower())
             faqs.append(FAQItem(question=qtext, answer=atext))
 
-    # Elementor / accordion items or headings ending in ?
+    # 4. Elementor / accordion items or headings ending in ?
     for acc_title in soup.select(".elementor-tab-title, .accordion-title, h2, h3, h4, summary"):
         qtext = _clean_text(acc_title.get_text(" ", strip=True))
         if not qtext.endswith("?") or len(qtext) < 10 or len(qtext) > 180:
             continue
         if qtext.lower() in seen_q:
             continue
-        # Look for sibling content container or next p/ul
         parent = acc_title.parent
         atext = ""
         if parent:
@@ -284,7 +767,6 @@ def _extract_attractions(jsonld_nodes: List[Dict[str, Any]], soup: BeautifulSoup
                             is_free=inner.get("isAccessibleForFree"),
                             tourist_types=tt,
                         ))
-    # Also scan known landmark mentions in body text if list is empty or sparse
     if not items:
         body_text = _clean_text(soup.get_text(" ", strip=True))
         for m in re.finditer(r"([A-Z][A-Za-z0-9&'\-\s]{3,45})\s+(?:\(([^)]+)\)|–|-)\s+([^.]{20,180}\.)", body_text):
@@ -302,7 +784,6 @@ def _extract_rooms_or_offers(soup: BeautifulSoup, page_type: str, base_url: str)
     offers: List[OfferItem] = []
     seen: Set[str] = set()
 
-    # Scan cards/sections with h2/h3 + nearby p
     for heading in soup.find_all(["h2", "h3"]):
         name = _clean_text(heading.get_text(" ", strip=True))
         if not name or len(name) > 85 or name.endswith("?"):
@@ -349,20 +830,47 @@ def _extract_rooms_or_offers(soup: BeautifulSoup, page_type: str, base_url: str)
     return rooms[:16], offers[:16]
 
 
-async def fetch_and_extract_page(client: httpx.AsyncClient, url: str, base_url: str) -> Optional[PageExtract]:
-    """Fetch a single URL and extract all structured signals needed for schema generation."""
-    try:
-        resp = await client.get(url, follow_redirects=True, timeout=15.0)
-        if resp.status_code >= 400:
-            return None
-        final_url = str(resp.url)
-        soup = BeautifulSoup(resp.text, "lxml")
-    except Exception:
-        return None
+def _extract_internal_links(soup: BeautifulSoup, page_url: str, base_url: str) -> List[str]:
+    links: List[str] = []
+    seen: Set[str] = set()
+    for a in soup.find_all("a", href=True):
+        raw_href = a["href"].strip()
+        if not raw_href or raw_href.startswith(("mailto:", "tel:", "javascript:", "#")):
+            continue
+        joined = urljoin(page_url, raw_href)
+        norm = normalize_url(joined)
+        if not norm or not _same_site(norm, base_url) or is_asset_url(norm):
+            continue
+        key = norm.rstrip("/")
+        if key not in seen:
+            seen.add(key)
+            links.append(norm)
+    return links
+
+
+def extract_page_data(
+    html: str,
+    requested_url: str,
+    base_url: str,
+    *,
+    final_url: Optional[str] = None,
+    depth: int = 0,
+    fetch_method: str = "httpx",
+    status_code: int = 200,
+    venues: Optional[List[VenueItem]] = None,
+) -> PageData:
+    """Parse raw HTML into a typed PageData object with all Phase 1 signals."""
+    soup = BeautifulSoup(html, "lxml")
+    resolved_final = final_url or requested_url
 
     canon_tag = soup.find("link", rel="canonical")
-    canonical_url = normalize_url(canon_tag["href"]) if canon_tag and canon_tag.get("href") else normalize_url(final_url)
-    redirected_from = url if normalize_url(url).rstrip("/") != canonical_url.rstrip("/") else None
+    canonical_url = (
+        normalize_url(urljoin(resolved_final, canon_tag["href"]))
+        if canon_tag and canon_tag.get("href")
+        else normalize_url(resolved_final)
+    )
+    req_norm = normalize_url(requested_url)
+    redirected_from = requested_url if req_norm.rstrip("/") != canonical_url.rstrip("/") else None
 
     title = _clean_text(soup.title.string) if soup.title and soup.title.string else ""
     meta_desc = ""
@@ -376,8 +884,8 @@ async def fetch_and_extract_page(client: httpx.AsyncClient, url: str, base_url: 
         elif k == "og:image" and not og_image:
             og_image = _clean_text(m.get("content", ""))
 
-    h1_el = soup.find("h1")
-    h1 = _clean_text(h1_el.get_text(" ", strip=True)) if h1_el else ""
+    headings = _extract_headings(soup)
+    h1 = headings["h1"][0] if headings["h1"] else ""
 
     raw_jsonld = _parse_jsonld_blocks(soup)
     jsonld_nodes = _flatten_graph(raw_jsonld)
@@ -394,7 +902,6 @@ async def fetch_and_extract_page(client: httpx.AsyncClient, url: str, base_url: 
 
     page_type, tab_title = classify_page(canonical_url, base_url, title, h1)
 
-    # Extract images (preserving order and deduplicating)
     images: List[ImageItem] = []
     seen_imgs: Set[str] = set()
     for img in soup.find_all("img"):
@@ -409,10 +916,10 @@ async def fetch_and_extract_page(client: httpx.AsyncClient, url: str, base_url: 
             clean_name = alt.split(" - ")[0].strip() if alt else src.split("/")[-1].rsplit(".", 1)[0].replace("-", " ")
             images.append(ImageItem(url=src, name=clean_name[:100], caption=alt or clean_name))
 
-    # Extract visible paragraphs & list items
-    soup_clean = BeautifulSoup(resp.text, "lxml")
+    soup_clean = BeautifulSoup(html, "lxml")
     for bad in soup_clean(["script", "style", "noscript", "svg", "nav", "footer"]):
         bad.decompose()
+    visible_text = _clean_text(soup_clean.get_text(" ", strip=True))
     paragraphs: List[str] = []
     for p in soup_clean.find_all("p"):
         t = _clean_text(p.get_text(" ", strip=True))
@@ -425,29 +932,45 @@ async def fetch_and_extract_page(client: httpx.AsyncClient, url: str, base_url: 
         and _clean_text(li.get_text(" ", strip=True)).lower() != "bullet"
     ]
 
+    breadcrumbs = _extract_breadcrumbs(soup, jsonld_nodes, base_url)
+    social_links = _extract_social_links(soup, jsonld_nodes)
+    nap = _extract_nap(soup, jsonld_nodes, _clean_text(soup.get_text(" ", strip=True)))
     faqs = _extract_faqs(soup, jsonld_nodes)
+    prices = _extract_prices(jsonld_nodes, visible_text)
+    ratings = _extract_ratings(soup, jsonld_nodes, visible_text)
+    hours = _extract_hours(soup, jsonld_nodes, _clean_text(soup.get_text(" ", strip=True)))
     attractions = _extract_attractions(jsonld_nodes, soup_clean) if page_type == "explore" else []
-    venues = await _fetch_wp_venues(client, base_url, soup) if page_type in ("private_events", "weddings") else []
     rooms, offers = _extract_rooms_or_offers(soup_clean, page_type, canonical_url)
 
-    return PageExtract(
-        requested_url=url,
+    return PageData(
+        requested_url=requested_url,
         canonical_url=canonical_url,
         redirected_from=redirected_from,
+        depth=depth,
+        fetch_method=fetch_method,
+        status_code=status_code,
         page_type=page_type,
         tab_title=tab_title,
         title=title,
         meta_description=meta_desc,
         h1=h1,
+        headings=headings,
+        breadcrumbs=breadcrumbs,
         og_image=og_image,
         og_image_width=og_w,
         og_image_height=og_h,
         og_image_caption=og_cap,
         paragraphs=paragraphs[:25],
         list_items=list_items[:40],
+        visible_text=visible_text[:8000],
+        nap=nap,
+        social_links=social_links,
         faqs=faqs,
         images=images[:40],
-        venues=venues,
+        prices=prices,
+        ratings=ratings,
+        hours=hours,
+        venues=venues or [],
         rooms=rooms,
         offers=offers,
         attractions=attractions,
@@ -455,7 +978,72 @@ async def fetch_and_extract_page(client: httpx.AsyncClient, url: str, base_url: 
     )
 
 
-def build_site_profile(base_url: str, pages: List[PageExtract], raw_home_html: str = "") -> SiteProfile:
+async def fetch_and_extract_page(
+    client: httpx.AsyncClient,
+    url: str,
+    base_url: str,
+    *,
+    depth: int = 0,
+    timeout_s: float = 15.0,
+    use_playwright_fallback: bool = False,
+    user_agent: str = USER_AGENT,
+    errors: Optional[List[CrawlError]] = None,
+) -> Optional[PageData]:
+    """Fetch a single URL (with optional Playwright fallback) and extract PageData; never crashes."""
+    try:
+        resp = await client.get(url, follow_redirects=True, timeout=timeout_s)
+        if resp.status_code >= 400:
+            msg = f"HTTP {resp.status_code}"
+            logger.warning("Failed to fetch %s: %s", url, msg)
+            if errors is not None:
+                errors.append(CrawlError(url=url, stage="fetch", error=msg))
+            return None
+        html = resp.text
+        final_url = str(resp.url)
+        status_code = resp.status_code
+        fetch_method = "httpx"
+    except Exception as exc:
+        logger.warning("Error fetching %s: %s", url, exc)
+        if errors is not None:
+            errors.append(CrawlError(url=url, stage="fetch", error=str(exc)))
+        return None
+
+    try:
+        soup = BeautifulSoup(html, "lxml")
+        if use_playwright_fallback and _needs_playwright_fallback(html, soup):
+            pw = await _fetch_with_playwright(url, timeout_s=timeout_s, user_agent=user_agent)
+            if pw is not None:
+                html, final_url, status_code = pw
+                fetch_method = "playwright"
+                soup = BeautifulSoup(html, "lxml")
+
+        canon_tag = soup.find("link", rel="canonical")
+        canon = (
+            normalize_url(urljoin(final_url, canon_tag["href"]))
+            if canon_tag and canon_tag.get("href")
+            else normalize_url(final_url)
+        )
+        ptype, _ = classify_page(canon, base_url, _clean_text(soup.title.string) if soup.title and soup.title.string else "", "")
+        venues = await _fetch_wp_venues(client, base_url, soup, timeout_s=timeout_s) if ptype in ("private_events", "weddings") else []
+
+        return extract_page_data(
+            html,
+            url,
+            base_url,
+            final_url=final_url,
+            depth=depth,
+            fetch_method=fetch_method,
+            status_code=status_code,
+            venues=venues,
+        )
+    except Exception as exc:
+        logger.warning("Error parsing %s: %s", url, exc)
+        if errors is not None:
+            errors.append(CrawlError(url=url, stage="parse", error=str(exc)))
+        return None
+
+
+def build_site_profile(base_url: str, pages: List[PageData], raw_home_html: str = "") -> SiteProfile:
     """Synthesize a unified SiteProfile from all crawled pages."""
     profile = SiteProfile(base_url=base_url)
     home = next((p for p in pages if p.page_type == "home"), pages[0] if pages else None)
@@ -464,7 +1052,6 @@ def build_site_profile(base_url: str, pages: List[PageExtract], raw_home_html: s
     for p in pages:
         all_nodes.extend(_flatten_graph(p.existing_jsonld))
 
-    # Harvest existing Hotel / Restaurant / Organization JSON-LD
     for n in all_nodes:
         ntype = n.get("@type")
         types = ntype if isinstance(ntype, list) else [ntype]
@@ -506,9 +1093,17 @@ def build_site_profile(base_url: str, pages: List[PageExtract], raw_home_html: s
                 except Exception:
                     pass
 
+    for p in pages:
+        if not profile.telephone and p.nap.phone:
+            profile.telephone = p.nap.phone
+        if not profile.email and p.nap.email:
+            profile.email = p.nap.email
+        for s in p.social_links:
+            if s not in profile.same_as:
+                profile.same_as.append(s)
+
     if home:
         if not profile.site_name:
-            # Extract clean brand name from title like "Luxury Hotels in New Orleans - Maison Métier"
             if " - " in home.title:
                 profile.site_name = home.title.split(" - ")[-1].strip()
             elif " | " in home.title:
@@ -523,7 +1118,6 @@ def build_site_profile(base_url: str, pages: List[PageExtract], raw_home_html: s
         if home.og_image and home.og_image not in profile.hero_images:
             profile.hero_images.insert(0, home.og_image)
 
-    # Parse raw HTML links / text across home for phone, email, address, social, booking
     if raw_home_html:
         soup = BeautifulSoup(raw_home_html, "lxml")
         if not profile.logo:
@@ -547,7 +1141,7 @@ def build_site_profile(base_url: str, pages: List[PageExtract], raw_home_html: s
                     profile.email = profile.email or addr
             elif "maps.app.goo.gl" in low or "maps.google.com" in low:
                 profile.has_map = profile.has_map or href
-            elif any(s in low for s in ("instagram.com/", "facebook.com/", "linkedin.com/", "twitter.com/", "x.com/")):
+            elif any(s in low for s in SOCIAL_DOMAINS):
                 if href not in profile.same_as:
                     profile.same_as.append(href)
             elif any(b in low for b in ("hyatt.com/shop/rooms", "hyatt.com/hyattsearch", "reservations.", "book", "synxis", "be.synxis")):
@@ -572,7 +1166,6 @@ def build_site_profile(base_url: str, pages: List[PageExtract], raw_home_html: s
             if pm:
                 profile.telephone = pm.group(0)
 
-    # Scan all crawled pages for room count, Michelin / awards, cashless payment, amenities
     combined_text = " ".join(
         [p.meta_description + " " + " ".join(p.paragraphs) + " " + " ".join(p.list_items) for p in pages]
     )
@@ -588,7 +1181,6 @@ def build_site_profile(base_url: str, pages: List[PageExtract], raw_home_html: s
         if not profile.pets_allowed:
             profile.pets_allowed = "Pet friendly (specific policies apply; contact concierge for details)."
 
-    # Harvest amenities from amenities page
     amen_page = next((p for p in pages if p.page_type == "amenities"), None)
     if amen_page:
         amen_candidates: List[Dict[str, Any]] = []
@@ -624,50 +1216,217 @@ def build_site_profile(base_url: str, pages: List[PageExtract], raw_home_html: s
     return profile
 
 
-async def crawl_site(
+async def crawl_site_detailed(
     target_urls: List[str],
+    *,
     max_pages: int = 8,
-) -> Tuple[SiteProfile, List[PageExtract]]:
-    """Crawl a full site (from root URL) or a user-specified list of page URLs."""
+    max_depth: int = 3,
+    concurrency: int = 4,
+    delay_s: float = 0.05,
+    timeout_s: float = 15.0,
+    respect_robots: bool = True,
+    use_playwright_fallback: bool = False,
+    config: Optional[CrawlConfig] = None,
+    transport: Optional[httpx.AsyncBaseTransport] = None,
+) -> CrawlReport:
+    """Crawl a website (sitemap-first + BFS internal links) honoring robots.txt and returning CrawlReport."""
+    if config is not None:
+        max_pages = config.max_pages
+        max_depth = config.max_depth
+        concurrency = config.concurrency
+        delay_s = config.delay_s
+        timeout_s = config.timeout_s
+        respect_robots = config.respect_robots
+        use_playwright_fallback = config.use_playwright_fallback
+        ua = config.user_agent or USER_AGENT
+    else:
+        ua = USER_AGENT
+
     cleaned = [normalize_url(u) for u in target_urls if u.strip()]
+    if not cleaned:
+        raise ValueError("At least one valid URL is required.")
+
     first_url = cleaned[0]
     parsed = urlparse(first_url)
     base_url = f"{parsed.scheme}://{parsed.netloc}/"
 
-    async with httpx.AsyncClient(headers={"User-Agent": USER_AGENT}) as client:
+    errors: List[CrawlError] = []
+    skipped_robots: List[str] = []
+    discovered_urls: List[str] = []
+
+    client_kwargs: Dict[str, Any] = {"headers": {"User-Agent": ua}}
+    if transport is not None:
+        client_kwargs["transport"] = transport
+
+    async with httpx.AsyncClient(**client_kwargs) as client:
+        robots = (
+            await fetch_robots_policy(client, base_url, user_agent=ua, timeout_s=min(timeout_s, 10.0))
+            if respect_robots
+            else RobotsPolicy(user_agent=ua)
+        )
+        effective_delay = max(delay_s, min(robots.crawl_delay, 2.0)) if robots.crawl_delay else delay_s
+
         raw_home_html = ""
         try:
-            home_resp = await client.get(base_url, follow_redirects=True, timeout=15.0)
+            home_resp = await client.get(base_url, follow_redirects=True, timeout=timeout_s)
             if home_resp.status_code == 200:
                 raw_home_html = home_resp.text
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.info("Prefetch of homepage %s failed: %s", base_url, exc)
 
-        if len(cleaned) == 1 and cleaned[0].rstrip("/") == base_url.rstrip("/"):
-            # Discover pages from sitemap + homepage nav links
-            sitemap_urls = await _fetch_sitemap_urls(client, base_url)
-            nav_urls: List[str] = []
-            if raw_home_html:
+        is_single_root = len(cleaned) == 1 and cleaned[0].rstrip("/") == base_url.rstrip("/")
+
+        queue: deque[Tuple[str, int]] = deque()
+        seen_urls: Set[str] = set()
+
+        def _enqueue(candidate: str, depth: int) -> None:
+            norm = normalize_url(candidate)
+            if not norm or not _same_site(norm, base_url) or is_asset_url(norm):
+                return
+            key = norm.rstrip("/")
+            if key in seen_urls or depth > max_depth:
+                return
+            seen_urls.add(key)
+            discovered_urls.append(norm)
+            queue.append((norm, depth))
+
+        if is_single_root:
+            _enqueue(base_url, 0)
+            sitemap_urls = await _fetch_sitemap_urls(
+                client, base_url, extra_sitemaps=robots.sitemaps, timeout_s=timeout_s
+            )
+            for sm_u in sitemap_urls:
+                _enqueue(sm_u, 1)
+            if raw_home_html and max_depth >= 1:
                 hsoup = BeautifulSoup(raw_home_html, "lxml")
-                for a in hsoup.find_all("a", href=True):
-                    href = urljoin(base_url, a["href"].strip())
-                    if href.startswith(base_url) and "#" not in href:
-                        nav_urls.append(href)
-            urls_to_crawl = _filter_candidate_urls(nav_urls + sitemap_urls, base_url, max_pages=max_pages)
+                for link in _extract_internal_links(hsoup, base_url, base_url):
+                    _enqueue(link, 1)
         else:
-            # Crawl the exact URLs provided (plus homepage in background for SiteProfile if not included)
-            urls_to_crawl = cleaned[:max_pages]
+            for explicit_u in cleaned[:max_pages]:
+                _enqueue(explicit_u, 0)
 
-        tasks = [fetch_and_extract_page(client, u, base_url) for u in urls_to_crawl]
-        results = await asyncio.gather(*tasks)
-        pages = [r for r in results if r is not None]
+        pages: List[PageData] = []
+        seen_canonicals: Set[str] = set()
+        sem = asyncio.Semaphore(max(1, concurrency))
 
-        # If homepage wasn't in the user's explicit list, parse it briefly for SiteProfile enrichment
+        async def _crawl_one(target: str, depth: int) -> Tuple[Optional[PageData], List[str]]:
+            if respect_robots and not robots.can_fetch(target):
+                logger.info("Blocked by robots.txt: %s", target)
+                skipped_robots.append(target)
+                return None, []
+            async with sem:
+                if effective_delay > 0:
+                    await asyncio.sleep(effective_delay)
+                try:
+                    resp = await client.get(target, follow_redirects=True, timeout=timeout_s)
+                    if resp.status_code >= 400:
+                        msg = f"HTTP {resp.status_code}"
+                        logger.warning("HTTP error crawling %s: %s", target, msg)
+                        errors.append(CrawlError(url=target, stage="fetch", error=msg))
+                        return None, []
+                    html = resp.text
+                    final_url = str(resp.url)
+                    status_code = resp.status_code
+                    fetch_method = "httpx"
+                except Exception as exc:
+                    logger.warning("Fetch error crawling %s: %s", target, exc)
+                    errors.append(CrawlError(url=target, stage="fetch", error=str(exc)))
+                    return None, []
+
+            try:
+                soup = BeautifulSoup(html, "lxml")
+                if use_playwright_fallback and _needs_playwright_fallback(html, soup):
+                    pw = await _fetch_with_playwright(target, timeout_s=timeout_s, user_agent=ua)
+                    if pw is not None:
+                        html, final_url, status_code = pw
+                        fetch_method = "playwright"
+                        soup = BeautifulSoup(html, "lxml")
+
+                canon_tag = soup.find("link", rel="canonical")
+                canon = (
+                    normalize_url(urljoin(final_url, canon_tag["href"]))
+                    if canon_tag and canon_tag.get("href")
+                    else normalize_url(final_url)
+                )
+                ptype, _ = classify_page(
+                    canon,
+                    base_url,
+                    _clean_text(soup.title.string) if soup.title and soup.title.string else "",
+                    "",
+                )
+                venues = (
+                    await _fetch_wp_venues(client, base_url, soup, timeout_s=timeout_s)
+                    if ptype in ("private_events", "weddings")
+                    else []
+                )
+                pdata = extract_page_data(
+                    html,
+                    target,
+                    base_url,
+                    final_url=final_url,
+                    depth=depth,
+                    fetch_method=fetch_method,
+                    status_code=status_code,
+                    venues=venues,
+                )
+                next_links = _extract_internal_links(soup, final_url, base_url) if (is_single_root and depth < max_depth) else []
+                return pdata, next_links
+            except Exception as exc:
+                logger.warning("Parse error crawling %s: %s", target, exc)
+                errors.append(CrawlError(url=target, stage="parse", error=str(exc)))
+                return None, []
+
+        while queue and len(pages) < max_pages:
+            remaining = max_pages - len(pages)
+            batch_size = min(len(queue), max(1, concurrency), remaining)
+            batch = [queue.popleft() for _ in range(batch_size)]
+            results = await asyncio.gather(*[_crawl_one(u, d) for u, d in batch])
+            for (orig_u, d), (pdata, next_links) in zip(batch, results):
+                if pdata is not None:
+                    canon_key = pdata.canonical_url.rstrip("/")
+                    if canon_key not in seen_canonicals:
+                        seen_canonicals.add(canon_key)
+                        pages.append(pdata)
+                    else:
+                        logger.info("Deduplicated canonical URL %s (from %s)", pdata.canonical_url, orig_u)
+                for nl in next_links:
+                    _enqueue(nl, d + 1)
+
         profile_pages = list(pages)
         if not any(p.page_type == "home" for p in pages) and raw_home_html:
-            home_extract = await fetch_and_extract_page(client, base_url, base_url)
-            if home_extract:
-                profile_pages.insert(0, home_extract)
+            home_extract = extract_page_data(raw_home_html, base_url, base_url, final_url=base_url, depth=0)
+            profile_pages.insert(0, home_extract)
 
         profile = build_site_profile(base_url, profile_pages, raw_home_html=raw_home_html)
-        return profile, pages
+        return CrawlReport(
+            profile=profile,
+            pages=pages[:max_pages],
+            errors=errors,
+            skipped_robots=skipped_robots,
+            discovered_urls=discovered_urls,
+        )
+
+
+async def crawl_site(
+    target_urls: List[str],
+    max_pages: int = 8,
+    *,
+    max_depth: int = 3,
+    concurrency: int = 4,
+    delay_s: float = 0.05,
+    timeout_s: float = 15.0,
+    respect_robots: bool = True,
+    use_playwright_fallback: bool = False,
+) -> Tuple[SiteProfile, List[PageData]]:
+    """Crawl a full site (from root URL) or list of page URLs and return (SiteProfile, List[PageData])."""
+    report = await crawl_site_detailed(
+        target_urls,
+        max_pages=max_pages,
+        max_depth=max_depth,
+        concurrency=concurrency,
+        delay_s=delay_s,
+        timeout_s=timeout_s,
+        respect_robots=respect_robots,
+        use_playwright_fallback=use_playwright_fallback,
+    )
+    return report.profile, report.pages
