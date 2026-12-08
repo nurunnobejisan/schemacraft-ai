@@ -14,7 +14,7 @@ from typing import Any, AsyncGenerator, Dict, List, Optional
 
 import uvicorn
 from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -22,14 +22,19 @@ from engine.classifier import CANONICAL_PAGE_TYPES, canonical_to_tab_title
 from engine.crawler import crawl_site_detailed
 from engine.enrich import apply_enrichment, enrich_page_content
 from engine.export import (
+    export_before_after_pptx,
     export_csv_audit,
     export_json_bundle,
     export_to_google_doc,
+    export_to_google_slides,
     get_gdocs_status,
+    get_gslides_status,
+    render_before_after_ppt_html,
     render_csv_audit,
     render_markdown_deck,
     render_multitab_html,
     resolve_gdocs_bin,
+    resolve_gslides_bin,
 )
 from engine.generator import build_site_entity_graph, generate_page_schema
 from engine.models import (
@@ -90,12 +95,14 @@ class AnalyzeRequest(BaseModel):
 class ExportGDocsRequest(BaseModel):
     analysis: SiteAnalysisResult
     doc_title: Optional[str] = None
+    doc_url: Optional[str] = None
+    doc_tabs: Optional[List[Dict[str, str]]] = None
 
 
 class UnifiedExportRequest(BaseModel):
     analysis: Optional[SiteAnalysisResult] = None
     job_id: Optional[str] = None
-    format: str = Field(default="json", description="json | csv | markdown | html | gdocs")
+    format: str = Field(default="json", description="json | csv | markdown | html | gdocs | pptx | ppt-html | gslides")
     doc_title: Optional[str] = None
     out_dir: Optional[str] = None
 
@@ -179,6 +186,7 @@ async def studio() -> FileResponse:
 @app.get("/api/health")
 async def health() -> Dict[str, Any]:
     gdocs = get_gdocs_status()
+    gslides = get_gslides_status()
     return {
         "status": "ok",
         "version": "2.0.0",
@@ -186,6 +194,9 @@ async def health() -> Dict[str, Any]:
         "gdocs_available": gdocs["available"],
         "gdocs_authenticated": gdocs["authenticated"],
         "gdocs_status": gdocs["status_text"],
+        "gslides_available": gslides["available"],
+        "gslides_authenticated": gslides["authenticated"],
+        "gslides_status": gslides["status_text"],
     }
 
 
@@ -500,6 +511,12 @@ async def api_unified_export(req: UnifiedExportRequest) -> Any:
         })
     if fmt == "gdocs":
         return await api_export_gdocs(ExportGDocsRequest(analysis=analysis, doc_title=req.doc_title))
+    if fmt == "pptx":
+        return await api_export_pptx(ExportGDocsRequest(analysis=analysis, doc_title=req.doc_title))
+    if fmt == "ppt-html":
+        return await api_export_ppt_html(ExportGDocsRequest(analysis=analysis, doc_title=req.doc_title))
+    if fmt == "gslides":
+        return await api_export_gslides(ExportGDocsRequest(analysis=analysis, doc_title=req.doc_title))
     raise HTTPException(status_code=400, detail=f"Unsupported export format: {req.format}")
 
 
@@ -521,18 +538,14 @@ async def api_export_gdocs(req: ExportGDocsRequest) -> Dict[str, Any]:
         raise HTTPException(status_code=500, detail=f"Google Docs export failed: {exc}")
 
 
-@app.post("/api/gdocs/login")
-async def api_gdocs_login() -> Dict[str, Any]:
-    gdocs_bin = resolve_gdocs_bin()
-    if not gdocs_bin:
-        raise HTTPException(status_code=501, detail="gdocs CLI is not installed on this host.")
-    status = get_gdocs_status()
-    if status["authenticated"]:
-        return {"authenticated": True, "url": None, "message": status["status_text"]}
-
+async def _start_cli_oauth_login(bin_path: Optional[str], cli_name: str, status: Dict[str, Any]) -> Dict[str, Any]:
+    if not bin_path:
+        raise HTTPException(status_code=501, detail=f"{cli_name} CLI is not installed on this host.")
+    if status.get("authenticated"):
+        return {"authenticated": True, "url": None, "message": status.get("status_text", "")}
     try:
         proc = subprocess.Popen(
-            [gdocs_bin, "auth", "login"],
+            [bin_path, "auth", "login"],
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
@@ -562,10 +575,72 @@ async def api_gdocs_login() -> Dict[str, Any]:
         return {
             "authenticated": False,
             "url": url,
-            "message": "\n".join(lines) or "Started gdocs auth login; complete OAuth in your browser.",
+            "message": "\n".join(lines) or f"Started {cli_name} auth login; complete OAuth in your browser.",
         }
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Failed to start gdocs auth login: {exc}")
+        raise HTTPException(status_code=500, detail=f"Failed to start {cli_name} auth login: {exc}")
+
+
+@app.post("/api/gdocs/login")
+async def api_gdocs_login() -> Dict[str, Any]:
+    return await _start_cli_oauth_login(resolve_gdocs_bin(), "gdocs", get_gdocs_status())
+
+
+@app.post("/api/gslides/login")
+async def api_gslides_login() -> Dict[str, Any]:
+    return await _start_cli_oauth_login(resolve_gslides_bin(), "gslides", get_gslides_status())
+
+
+@app.post("/api/export/gslides")
+async def api_export_gslides(req: ExportGDocsRequest) -> Dict[str, Any]:
+    if not resolve_gslides_bin():
+        raise HTTPException(status_code=501, detail="gslides CLI is not installed on this host.")
+    loop = asyncio.get_running_loop()
+    try:
+        return await loop.run_in_executor(
+            None,
+            lambda: export_to_google_slides(
+                req.analysis,
+                req.doc_title or "",
+                doc_url=req.doc_url or "",
+                doc_tabs=req.doc_tabs,
+            ),
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=401, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Google Slides export failed: {exc}")
+
+
+@app.post("/api/export/pptx")
+async def api_export_pptx(req: ExportGDocsRequest) -> Response:
+    import tempfile
+
+    slug = re.sub(r"[^a-z0-9-]+", "-", (req.analysis.profile.site_name or "schema").lower()).strip("-") or "schema"
+    with tempfile.TemporaryDirectory() as tmpdir:
+        out_file = export_before_after_pptx(
+            req.analysis,
+            Path(tmpdir) / f"{slug}-before-after.pptx",
+            doc_url=req.doc_url or "",
+            doc_tabs=req.doc_tabs,
+        )
+        data = out_file.read_bytes()
+    return Response(
+        content=data,
+        media_type="application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        headers={"Content-Disposition": f'attachment; filename="{slug}-schema-optimization.pptx"'},
+    )
+
+
+@app.post("/api/export/ppt-html")
+async def api_export_ppt_html(req: ExportGDocsRequest) -> HTMLResponse:
+    html_ppt = render_before_after_ppt_html(
+        req.analysis,
+        req.doc_title or "",
+        doc_url=req.doc_url or "",
+        doc_tabs=req.doc_tabs,
+    )
+    return HTMLResponse(html_ppt, media_type="text/html")
 
 
 @app.post("/api/export/markdown")
@@ -611,9 +686,11 @@ async def _run_cli(
     urls: List[str],
     max_pages: int,
     do_gdocs: bool,
+    do_gslides: bool,
     out_md: str,
     out_json: str,
     out_csv: str,
+    out_pptx: str,
     enrich: bool,
 ) -> None:
     report = await crawl_site_detailed(urls, max_pages=max_pages)
@@ -628,9 +705,19 @@ async def _run_cli(
     if out_csv:
         written_csv = export_csv_audit(analysis, out_csv)
         print(f"Saved CSV audit -> {written_csv}")
+    doc_url = ""
+    doc_tabs = None
     if do_gdocs:
         res = export_to_google_doc(analysis)
-        print(f"Created Google Doc: {res['url']}")
+        doc_url = res.get("url", "")
+        doc_tabs = res.get("tabs")
+        print(f"Created Google Doc: {doc_url}")
+    if out_pptx:
+        pptx_path = export_before_after_pptx(analysis, out_pptx, doc_url=doc_url, doc_tabs=doc_tabs)
+        print(f"Saved Before/After PPTX -> {pptx_path}")
+    if do_gslides:
+        sres = export_to_google_slides(analysis, doc_url=doc_url, doc_tabs=doc_tabs)
+        print(f"Created Google Slides deck: {sres['url']}")
 
 
 if __name__ == "__main__":
@@ -640,9 +727,11 @@ if __name__ == "__main__":
     parser.add_argument("--cli", nargs="+", help="Run headless CLI analysis on one or more URLs")
     parser.add_argument("--max-pages", type=int, default=8)
     parser.add_argument("--export-docs", "--export-gdocs", dest="export_docs", action="store_true")
+    parser.add_argument("--export-slides", "--export-gslides", dest="export_slides", action="store_true")
     parser.add_argument("--out-json", default="", help="Output directory for JSON-LD per-page + site bundle")
     parser.add_argument("--out-md", default="", help="Output path for Markdown report")
     parser.add_argument("--out-csv", default="", help="Output path for CSV audit")
+    parser.add_argument("--out-pptx", default="", help="Output path for Before/After PPTX deck")
     parser.add_argument("--enrich", action="store_true", help="Enable provider-agnostic AI enrichment")
     args = parser.parse_args()
 
@@ -652,9 +741,11 @@ if __name__ == "__main__":
                 args.cli,
                 args.max_pages,
                 args.export_docs,
+                args.export_slides,
                 args.out_md,
                 args.out_json,
                 args.out_csv,
+                args.out_pptx,
                 args.enrich,
             )
         )

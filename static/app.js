@@ -1435,6 +1435,8 @@ async function refreshGdocsHealth() {
     state.gdocsAvailable = Boolean(data.gdocs_available);
     state.gdocsAuthenticated = Boolean(data.gdocs_authenticated);
     state.gdocsStatusText = data.gdocs_status || "";
+    state.gslidesAvailable = Boolean(data.gslides_available);
+    state.gslidesAuthenticated = Boolean(data.gslides_authenticated);
   } catch {
     // Keep existing flags if offline
   }
@@ -1493,6 +1495,14 @@ async function openExportDialog() {
       <div style="display:grid;grid-template-columns:1fr auto;gap:8px;">
         <button id="expGdocsBtn" class="sc-btn sc-btn-primary" type="button" ${hasWeb && state.gdocsAvailable ? "" : "disabled"}>Create Multi-Tab Google Doc</button>
         <button id="expHtmlBtn" class="sc-btn" type="button" ${hasWeb ? "" : "disabled"} title="Google Docs & Print-ready multi-tab HTML">Multi-Tab HTML (.html)</button>
+      </div>
+      <div style="border-top:1px solid var(--border-hairline);padding-top:10px;display:flex;flex-direction:column;gap:8px;">
+        <div class="section-label" style="margin:0;">Before / After PPT &amp; Google Slides Deck</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <button id="expPptxBtn" class="sc-btn sc-btn-primary" type="button" ${hasWeb ? "" : "disabled"}>Download Before/After PPT (.pptx)</button>
+          <button id="expPptHtmlBtn" class="sc-btn" type="button" ${hasWeb ? "" : "disabled"}>Before/After Slides (.html)</button>
+        </div>
+        <button id="expGslidesBtn" class="sc-btn" type="button" ${hasWeb && state.gslidesAvailable ? "" : "disabled"}>Create Before/After Google Slides</button>
       </div>
       <div id="gdocsLoginWrap" class="hidden" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
         <button id="expGdocsLoginBtn" class="sc-btn sc-btn-sm" type="button">Sign in to Google Docs</button>
@@ -1592,6 +1602,8 @@ async function openExportDialog() {
         }
         throw new Error(data.detail || "Export failed");
       }
+      state.lastGdocUrl = data.url || "";
+      state.lastGdocTabs = Array.isArray(data.tabs) ? data.tabs : null;
       const tabLinks = Array.isArray(data.tabs)
         ? data.tabs
             .map((t) => `<a href="${escapeHtml(t.url)}" target="_blank" rel="noopener noreferrer" class="sc-badge" style="font-size:10px;text-decoration:none;">${escapeHtml(t.title)}</a>`)
@@ -1603,6 +1615,85 @@ async function openExportDialog() {
       `;
       addLog(`Exported Google Doc (${data.tabs?.length || 1} tabs): ${data.url}`);
       showToast("Google Doc created");
+    } catch (err) {
+      statusEl.textContent = err.message;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  el("expPptxBtn")?.addEventListener("click", async () => {
+    const btn = el("expPptxBtn");
+    const statusEl = el("gdocsExportStatus");
+    const docTitle = el("expGdocsTitleInput")?.value?.trim() || "";
+    btn.disabled = true;
+    statusEl.textContent = `Rendering Before/After PPT (.pptx) for ${tabCount} pages...`;
+    try {
+      const res = await fetch("/api/export/pptx", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          analysis: state.webAnalysis,
+          doc_title: docTitle || null,
+          doc_url: state.lastGdocUrl || null,
+          doc_tabs: state.lastGdocTabs || null,
+        }),
+      });
+      if (!res.ok) throw new Error("PPTX generation failed");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${state.schema.name}-schema-optimization.pptx`;
+      a.click();
+      URL.revokeObjectURL(url);
+      statusEl.textContent = `Downloaded ${state.schema.name}-schema-optimization.pptx (${tabCount * 2 + 3} slides).`;
+      showToast("Downloaded Before/After PPT (.pptx)");
+    } catch (err) {
+      statusEl.textContent = err.message;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  el("expPptHtmlBtn")?.addEventListener("click", async () => {
+    const docTitle = el("expGdocsTitleInput")?.value?.trim() || "";
+    const res = await fetch("/api/export/ppt-html", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        analysis: state.webAnalysis,
+        doc_title: docTitle || null,
+        doc_url: state.lastGdocUrl || null,
+        doc_tabs: state.lastGdocTabs || null,
+      }),
+    });
+    downloadFile(`${state.schema.name}-before-after-slides.html`, await res.text(), "text/html");
+    showToast("Downloaded Before/After Slide Deck (.html)");
+  });
+
+  el("expGslidesBtn")?.addEventListener("click", async () => {
+    const btn = el("expGslidesBtn");
+    const statusEl = el("gdocsExportStatus");
+    const docTitle = el("expGdocsTitleInput")?.value?.trim() || "";
+    btn.disabled = true;
+    statusEl.textContent = `Publishing ${tabCount * 2 + 3} Before/After slides to Google Slides...`;
+    try {
+      const res = await fetch("/api/export/gslides", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          analysis: state.webAnalysis,
+          doc_title: docTitle || null,
+          doc_url: state.lastGdocUrl || null,
+          doc_tabs: state.lastGdocTabs || null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "Google Slides export failed");
+      statusEl.innerHTML = `<div>Created Google Slides: <a href="${escapeHtml(data.url)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);">${escapeHtml(data.url)}</a> (${data.slides?.length || 0} slides)</div>`;
+      addLog(`Exported Google Slides (${data.slides?.length || 0} slides): ${data.url}`);
+      showToast("Google Slides presentation created");
     } catch (err) {
       statusEl.textContent = err.message;
     } finally {
