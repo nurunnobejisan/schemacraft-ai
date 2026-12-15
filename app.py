@@ -66,6 +66,16 @@ from engine.vocab import (
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
 
+# Load a local .env when python-dotenv happens to be installed. It stays an
+# optional convenience: the CLI and every deterministic code path keep working
+# with plain environment variables and no extra dependency.
+try:  # pragma: no cover - import-time convenience, covered by the CLI check
+    from dotenv import load_dotenv as _load_dotenv
+
+    _load_dotenv(BASE_DIR / ".env")
+except ImportError:  # pragma: no cover
+    pass
+
 app = FastAPI(
     title="SchemaCraft AI",
     description="Automated website crawler, 13-type classifier, Schema.org @graph generator, validator, and multi-tab Google Doc / CSV / JSON-LD exporter.",

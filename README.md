@@ -96,6 +96,8 @@ Optional flags:
 
 ## Environment Variables & Limits
 
+Copy `.env.example` to `.env` (gitignored) and fill in what you need — `app.py` loads it automatically when `python-dotenv` is installed, and falls back to plain `export`ed variables otherwise. No variable is required.
+
 | Variable | Purpose | Default |
 |---|---|---|
 | `SCHEMACRAFT_API_KEY` or `OPENAI_API_KEY` | Optional API key for LLM classification fallback & AI enrichment | Unset (uses deterministic rules + local extractive heuristic) |
