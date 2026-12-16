@@ -84,17 +84,18 @@ def test_cards_and_before_after_pptx_and_html(tmp_path: Path):
     )
     assert pptx_path.exists()
     prs = Presentation(str(pptx_path))
-    # Cover + Definition + 2 * 2 Before/After + Questions? = 7 slides
-    assert len(prs.slides) == 7
+    # Cover + Definition + Executive Summary + 2 * 2 Before/After + Questions? = 8 slides
+    assert len(prs.slides) == 8
 
     slide_texts = ["\n".join(sh.text for sh in s.shapes if sh.has_text_frame) for s in prs.slides]
     assert "Hotel Teatro" in slide_texts[0]
     assert "Definition" in slide_texts[1]
-    assert "Home Page (Before)" in slide_texts[2]
-    assert "Home Page (After)" in slide_texts[3]
-    assert "Rooms & Suites Page (Before)" in slide_texts[4]
-    assert "Rooms & Suites Page (After)" in slide_texts[5]
-    assert "Questions?" in slide_texts[6]
+    assert "Executive Summary" in slide_texts[2]
+    assert "Home Page (Before)" in slide_texts[3]
+    assert "Home Page (After)" in slide_texts[4]
+    assert "Rooms & Suites Page (Before)" in slide_texts[5]
+    assert "Rooms & Suites Page (After)" in slide_texts[6]
+    assert "Questions?" in slide_texts[7]
 
     html_ppt = render_before_after_ppt_html(analysis)
     assert "data:image/png;base64," in html_ppt

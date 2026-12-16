@@ -174,6 +174,125 @@ def _add_comparison_slide(
         row_top = Inches(1.44 + r_idx * 1.99 + 0.08)
         _add_picture_fit(slide, png_path, Inches(1.88), row_top, Inches(7.82), Inches(1.83))
 
+    if summary_text:
+        slide.notes_slide.notes_text_frame.text = f"{title_text}\n{summary_text}\nURL: {link_url}"
+
+
+def _add_executive_summary_slide(
+    prs: Any,
+    blank_layout: Any,
+    *,
+    site_name: str,
+    page_count: int,
+    summaries: List[Dict[str, Any]],
+) -> None:
+    """Add an Executive Summary / Impact Scorecard slide before Before/After comparisons."""
+    slide = prs.slides.add_slide(blank_layout)
+    _set_slide_bg(slide, WHITE)
+
+    tb_t = slide.shapes.add_textbox(Inches(0.52), Inches(0.28), Inches(8.8), Inches(0.58))
+    r_t = tb_t.text_frame.paragraphs[0].add_run()
+    r_t.text = "Executive Summary"
+    r_t.font.name = "Lato"
+    r_t.font.size = Pt(28)
+    r_t.font.bold = True
+    r_t.font.color.rgb = TEXT_DARK
+
+    tb_sub = slide.shapes.add_textbox(Inches(0.52), Inches(0.88), Inches(8.9), Inches(0.5))
+    tf_sub = tb_sub.text_frame
+    tf_sub.word_wrap = True
+    r_sub = tf_sub.paragraphs[0].add_run()
+    r_sub.text = f"High-level schema optimization impact across {page_count} audited page(s) for {site_name}."
+    r_sub.font.name = "Lato"
+    r_sub.font.size = Pt(13)
+    r_sub.font.color.rgb = TEXT_MUTED
+
+    before_nodes = sum(len((s.get("before_payload") or {}).get("@graph") or []) for s in summaries)
+    before_errors = sum(int((s.get("before_audit") or {}).get("error_count", 0)) for s in summaries)
+    after_errors = sum(int((s.get("after_audit") or {}).get("error_count", 0)) for s in summaries)
+    fixed_errors = max(0, before_errors - after_errors)
+    unlocked_types = sorted({
+        d.get("feature", "")
+        for s in summaries
+        for d in (s.get("after_audit") or {}).get("detections", [])
+        if d.get("feature") and not d.get("has_errors")
+    })
+
+    cards = [
+        ("Pages Audited", str(page_count), "Complete Before & After validation", PURPLE_DARK),
+        ("Errors Resolved", str(fixed_errors), f"{before_errors} before → {after_errors} after", GREEN_ACCENT),
+        ("Rich Result Types", str(len(unlocked_types)), "Eligible Google Search features", TEAL_LINK),
+        ("Existing Nodes", str(before_nodes), "Upgraded to linked @graph", PURPLE_LIGHT),
+    ]
+
+    card_w = Inches(2.12)
+    card_h = Inches(2.15)
+    gap = Inches(0.22)
+    start_x = Inches(0.52)
+    top_y = Inches(1.65)
+
+    for idx, (label, val, desc, accent) in enumerate(cards):
+        left = start_x + idx * (card_w + gap)
+        box = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, left, top_y, card_w, card_h)
+        box.fill.solid()
+        box.fill.fore_color.rgb = RGBColor(0xF8, 0xF9, 0xFA)
+        box.line.color.rgb = BORDER_GRAY
+        box.line.width = Pt(1)
+
+        bar = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, left, top_y, card_w, Inches(0.08))
+        bar.fill.solid()
+        bar.fill.fore_color.rgb = accent
+        bar.line.fill.background()
+
+        tb_c = slide.shapes.add_textbox(left + Inches(0.14), top_y + Inches(0.25), card_w - Inches(0.28), card_h - Inches(0.35))
+        tf_c = tb_c.text_frame
+        tf_c.word_wrap = True
+        p1 = tf_c.paragraphs[0]
+        r1 = p1.add_run()
+        r1.text = val
+        r1.font.name = "Lato"
+        r1.font.size = Pt(34)
+        r1.font.bold = True
+        r1.font.color.rgb = TEXT_DARK
+
+        p2 = tf_c.add_paragraph()
+        p2.space_before = Pt(6)
+        r2 = p2.add_run()
+        r2.text = label
+        r2.font.name = "Lato"
+        r2.font.size = Pt(13)
+        r2.font.bold = True
+        r2.font.color.rgb = TEXT_DARK
+
+        p3 = tf_c.add_paragraph()
+        p3.space_before = Pt(4)
+        r3 = p3.add_run()
+        r3.text = desc
+        r3.font.name = "Lato"
+        r3.font.size = Pt(10.5)
+        r3.font.color.rgb = TEXT_MUTED
+
+    if unlocked_types:
+        tb_u = slide.shapes.add_textbox(Inches(0.52), Inches(4.10), Inches(8.9), Inches(0.9))
+        tf_u = tb_u.text_frame
+        tf_u.word_wrap = True
+        ru_h = tf_u.paragraphs[0].add_run()
+        ru_h.text = "Eligible Rich Results: "
+        ru_h.font.name = "Lato"
+        ru_h.font.size = Pt(12)
+        ru_h.font.bold = True
+        ru_h.font.color.rgb = TEXT_DARK
+        ru_b = tf_u.paragraphs[0].add_run()
+        ru_b.text = ", ".join(unlocked_types[:8])
+        ru_b.font.name = "Lato"
+        ru_b.font.size = Pt(12)
+        ru_b.font.color.rgb = TEXT_MUTED
+
+    slide.notes_slide.notes_text_frame.text = (
+        f"Executive Summary for {site_name}: {page_count} pages audited, "
+        f"{fixed_errors} errors resolved, {len(unlocked_types)} Rich Result types eligible."
+    )
+
 
 def export_before_after_pptx(
     analysis: SiteAnalysisResult,
@@ -295,9 +414,17 @@ def export_before_after_pptx(
         def_diag = render_definition_diagram_png(tmp / "def_hub.png")
         _add_picture_fit(s2, def_diag, Inches(3.55), Inches(2.90), Inches(3.85), Inches(2.35))
 
+        summaries = [summarize_before_after(page, slide_name=sname) for page, sname in zip(analysis.pages, slide_names)]
+        _add_executive_summary_slide(
+            prs,
+            blank_layout,
+            site_name=site_name,
+            page_count=len(analysis.pages),
+            summaries=summaries,
+        )
+
         # Before & After Slide Pairs
-        for idx, (page, sname) in enumerate(zip(analysis.pages, slide_names)):
-            summary = summarize_before_after(page, slide_name=sname)
+        for idx, (page, sname, summary) in enumerate(zip(analysis.pages, slide_names, summaries)):
             tab_link = _find_tab_url(page, doc_url, doc_tabs)
 
             b_rrt = render_rich_results_card_png(summary["before_audit"], tmp / f"p{idx}_b_rrt.png")
