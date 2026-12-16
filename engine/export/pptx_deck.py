@@ -176,8 +176,8 @@ def _add_comparison_slide(
     # Clean 2x2 Pure White Comparison Table (13.333" x 7.5" widescreen)
     table_shape = slide.shapes.add_table(2, 2, Inches(0.32), Inches(1.62), Inches(12.69), Inches(5.32))
     tbl = table_shape.table
-    tbl.columns[0].width = Inches(1.95)
-    tbl.columns[1].width = Inches(10.74)
+    tbl.columns[0].width = Inches(2.18)
+    tbl.columns[1].width = Inches(10.51)
     tbl.rows[0].height = Inches(2.66)
     tbl.rows[1].height = Inches(2.66)
 
@@ -207,7 +207,7 @@ def _add_comparison_slide(
 
         c1.text = ""
         row_top = Inches(1.62 + r_idx * 2.66 + 0.14)
-        _add_picture_fit(slide, png_path, Inches(2.48), row_top, Inches(10.25), Inches(2.38))
+        _add_picture_fit(slide, png_path, Inches(2.68), row_top, Inches(10.05), Inches(2.38))
 
     if summary_text:
         slide.notes_slide.notes_text_frame.text = f"{title_text}\n{summary_text}\nURL: {link_url}"
@@ -389,10 +389,19 @@ def export_before_after_pptx(
     dest = Path(out_path)
     dest.parent.mkdir(parents=True, exist_ok=True)
 
-    prs = Presentation()
-    prs.slide_width = SLIDE_W
-    prs.slide_height = SLIDE_H
-    blank_layout = prs.slide_layouts[6]
+    if template_path and Path(template_path).exists():
+        prs = Presentation(str(template_path))
+        # Preserve template slide master & dimensions, remove sample slides to rebuild cleanly on its master
+        while len(prs.slides) > 0:
+            rId = prs.slides._sldIdLst[0].rId
+            prs.part.drop_rel(rId)
+            del prs.slides._sldIdLst[0]
+        blank_layout = prs.slide_layouts[min(6, len(prs.slide_layouts) - 1)]
+    else:
+        prs = Presentation()
+        prs.slide_width = SLIDE_W
+        prs.slide_height = SLIDE_H
+        blank_layout = prs.slide_layouts[6]
 
     p = analysis.profile
     site_name = _clean_brand_name(p.site_name or "", p.base_url or "")
