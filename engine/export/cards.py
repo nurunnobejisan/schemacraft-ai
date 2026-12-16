@@ -190,7 +190,7 @@ def _fmt_count_label(count: int, singular: str, plural: str) -> str:
 
 def render_definition_diagram_png(out_path: Path, *, width: int = 860, height: int = 480) -> Path:
     """Render an anti-aliased (2x supersampled) SCHEMA hub & 5 spokes diagram with centered text."""
-    scale = 2
+    scale = 4
     W, H = width * scale, height * scale
     img = Image.new("RGB", (W, H), "#FFFFFF")
     draw = ImageDraw.Draw(img)
@@ -243,7 +243,7 @@ def render_rich_results_card_png(
     pad_y = 6
     height = max(106, pad_y * 2 + (len(rows) * row_h if rows else 94))
 
-    scale = 2
+    scale = 4
     W, H = width * scale, height * scale
     img = Image.new("RGB", (W, H), "#FFFFFF")
     draw = ImageDraw.Draw(img)
@@ -355,7 +355,7 @@ def render_schema_validator_card_png(
     item_h = 66
     height = header_h + 18 + (max(1, len(card_rows)) * (item_h + 10))
 
-    scale = 2
+    scale = 4
     W, H = width * scale, height * scale
     img = Image.new("RGB", (W, H), "#FAFAFA")
     draw = ImageDraw.Draw(img)
