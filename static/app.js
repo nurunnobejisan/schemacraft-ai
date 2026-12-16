@@ -1544,6 +1544,12 @@ async function openExportDialog() {
           <button id="expPptxBtn" class="sc-btn sc-btn-primary" type="button" ${hasWeb ? "" : "disabled"}>Download Before/After PPT (.pptx)</button>
           <button id="expPptHtmlBtn" class="sc-btn" type="button" ${hasWeb ? "" : "disabled"}>Before/After Slides (.html)</button>
         </div>
+        <div id="pptxProgressWrap" class="hidden" style="display:flex;flex-direction:column;gap:4px;margin-top:2px;">
+          <div style="height:6px;width:100%;background:var(--border-hairline);border-radius:999px;overflow:hidden;">
+            <div id="pptxProgressBar" style="height:100%;width:0%;background:linear-gradient(90deg,#4B2C7A,#9AB95B);border-radius:999px;transition:width 0.35s ease;"></div>
+          </div>
+          <div id="pptxProgressLabel" class="mono" style="font-size:11px;color:var(--text-secondary);"></div>
+        </div>
         <button id="expGslidesBtn" class="sc-btn" type="button" ${hasWeb && state.gslidesAvailable ? "" : "disabled"}>Create Before/After Google Slides</button>
       </div>
       <div id="gdocsLoginWrap" class="hidden" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -1673,9 +1679,18 @@ async function openExportDialog() {
   el("expPptxBtn")?.addEventListener("click", async () => {
     const btn = el("expPptxBtn");
     const statusEl = el("gdocsExportStatus");
+    const progWrap = el("pptxProgressWrap");
+    const progBar = el("pptxProgressBar");
+    const progLbl = el("pptxProgressLabel");
+    const setProg = (pct, msg) => {
+      if (progWrap) progWrap.classList.remove("hidden");
+      if (progBar) progBar.style.width = `${pct}%`;
+      if (progLbl) progLbl.textContent = msg;
+    };
     const docTitle = el("expGdocsTitleInput")?.value?.trim() || "";
     const tplFile = el("pptxTemplateInput")?.files?.[0];
     btn.disabled = true;
+    setProg(15, tplFile ? "Compressing PPTX template..." : "Preparing deck...");
     statusEl.textContent = `Rendering Before/After PPT (.pptx) for ${tabCount} pages...`;
     try {
       let templateB64 = null;
@@ -1716,6 +1731,7 @@ async function openExportDialog() {
           templateB64 = btoa(bin);
         }
       }
+      setProg(50, `Rendering high-DPI Rich Results & Schema.org cards (${tabCount} pages)...`);
       const res = await fetch("/api/export/pptx", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1731,6 +1747,7 @@ async function openExportDialog() {
         const errData = await res.json().catch(() => ({}));
         throw new Error(errData.detail || `PPTX generation failed (${res.status})`);
       }
+      setProg(90, "Finalizing slides & downloading .pptx...");
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -1738,7 +1755,9 @@ async function openExportDialog() {
       a.download = `${state.schema.name}-schema-optimization.pptx`;
       a.click();
       URL.revokeObjectURL(url);
-      statusEl.textContent = `Downloaded ${state.schema.name}-schema-optimization.pptx (${tabCount * 2 + 3} slides).`;
+      setProg(100, "Done! Your PPTX is ready.");
+      setTimeout(() => progWrap?.classList.add("hidden"), 2500);
+      statusEl.textContent = `Downloaded ${state.schema.name}-schema-optimization.pptx.`;
       showToast("Downloaded Before/After PPT (.pptx)");
     } catch (err) {
       statusEl.textContent = err.message;
