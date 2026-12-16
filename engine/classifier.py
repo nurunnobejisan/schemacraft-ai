@@ -88,9 +88,9 @@ CANONICAL_TYPE_MAP: Dict[str, str] = {
 
 CANONICAL_URL_KEYWORDS: Dict[str, Tuple[str, ...]] = {
     "About": ("about", "our-story", "story", "history", "mission", "values"),
-    "Service": ("service", "services", "solutions", "consulting", "amenities", "dining", "spa", "packages", "offers"),
+    "Service": ("service", "services", "solutions", "consulting", "amenities", "dining", "spa", "packages", "offers", "marketing", "seo", "ota-management", "audit", "agency"),
     "Product": ("product", "products", "shop/", "store/", "/p/", "sku", "buy"),
-    "Article": ("blog", "article", "articles", "news", "journal", "insights", "/posts/"),
+    "Article": ("blog", "article", "articles", "news", "journal", "insights", "/posts/", "case-stud", "portfolio"),
     "FAQ": ("faq", "faqs", "frequently-asked", "questions", "help-center"),
     "Contact": ("contact", "contact-us", "get-in-touch", "support"),
     "Location": ("location", "locations", "directions", "visit-us", "explore", "neighborhood", "near-"),
@@ -262,6 +262,15 @@ def classify_page_detailed(
         _add("Location", 0.25, "Detected physical address and opening hours")
     if "published" in page.visible_text.lower() or "by " in head_text or "min read" in page.visible_text.lower():
         _add("Article", 0.25, "Detected article/author/reading-time metadata")
+
+    # Prevent B2B agencies serving hotels from being misclassified as physical Hotels
+    agency_signals = ("marketing", "agency", "seo", "ota", "digital marketing", "case study", "website audit", "consulting")
+    combined_sig = f"{path} {head_text}"
+    has_agency_sig = any(sig in combined_sig for sig in agency_signals)
+    has_property_sig = bool(page.rooms) or any(k in page.visible_text.lower() for k in ("check-in", "check-out", "book a room", "guest rooms"))
+    if has_agency_sig and not has_property_sig:
+        scores["Hotel"] = 0.0
+        scores["Room"] = 0.0
 
     ranked = sorted(scores.items(), key=lambda item: item[1], reverse=True)
     best_type, best_score = ranked[0]

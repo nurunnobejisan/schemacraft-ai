@@ -330,6 +330,26 @@ def _add_executive_summary_slide(
     )
 
 
+def _filter_and_dedup_pages(pages: List[PageSchemaResult]) -> List[PageSchemaResult]:
+    """Exclude utility/legal pages and deduplicate repetitive template pages."""
+    skip_slugs = ("accessibility-statement", "privacy-policy", "terms-of-service", "terms-and-conditions", "/terms", "cookie-policy", "disclaimer")
+    filtered = [
+        pg for pg in pages
+        if not any(s in (pg.canonical_url or "").lower() for s in skip_slugs)
+    ]
+    if len(filtered) <= 6:
+        return filtered
+    seen_types: Dict[str, int] = {}
+    deduped: List[PageSchemaResult] = []
+    for pg in filtered:
+        ctype = (pg.canonical_type or "Page").lower()
+        limit = 1 if ctype in ("article", "product", "service", "location", "event") else 1
+        if seen_types.get(ctype, 0) < limit:
+            seen_types[ctype] = seen_types.get(ctype, 0) + 1
+            deduped.append(pg)
+    return deduped or filtered[:6]
+
+
 def export_before_after_pptx(
     analysis: SiteAnalysisResult,
     out_path: Union[str, Path],
@@ -351,7 +371,9 @@ def export_before_after_pptx(
 
     p = analysis.profile
     site_name = _clean_brand_name(p.site_name or "", p.base_url or "")
-    is_hotel = "hotel" in (p.entity_type or "").lower() or "lodging" in (p.entity_type or "").lower()
+    et_lower = (p.entity_type or "").lower()
+    is_hotel = any(k in et_lower for k in ("hotel", "lodging", "resort"))
+    is_ecommerce = any(k in et_lower for k in ("store", "product", "shop", "ecommerce"))
 
     # Slide 1: Branded Cover Slide (13.333" x 7.5")
     s1 = prs.slides.add_slide(blank_layout)
@@ -373,7 +395,7 @@ def export_before_after_pptx(
     r_c1 = p_c1.add_run()
     r_c1.text = site_name[:48]
     r_c1.font.name = "Inter"
-    r_c1.font.size = Pt(42 if len(site_name) < 26 else 34)
+    r_c1.font.size = Pt(44 if len(site_name) < 26 else 36)
     r_c1.font.bold = True
     r_c1.font.color.rgb = WHITE
 
@@ -382,7 +404,7 @@ def export_before_after_pptx(
     r_c2 = p_c2.add_run()
     r_c2.text = f"Schema Markup\nby {agency_name.strip()}" if agency_name.strip() else "Schema Markup Optimization"
     r_c2.font.name = "Inter"
-    r_c2.font.size = Pt(26)
+    r_c2.font.size = Pt(22)
     r_c2.font.color.rgb = WHITE
 
     line_acc = s1.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0.75), Inches(4.75), Inches(4.6), Inches(0.04))
@@ -393,7 +415,8 @@ def export_before_after_pptx(
     if agency_logo_path and Path(agency_logo_path).exists():
         _add_picture_fit(s1, Path(agency_logo_path), Inches(0.75), Inches(6.15), Inches(2.8), Inches(0.85))
 
-    slide_names = assign_unique_slide_names(analysis.pages)
+    audit_pages = _filter_and_dedup_pages(analysis.pages)
+    slide_names = assign_unique_slide_names(audit_pages)
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp = Path(tmpdir)
 
@@ -416,11 +439,19 @@ def export_before_after_pptx(
         p_db1 = tf_db.paragraphs[0]
         p_db1.line_spacing = 1.3
         r_db1 = p_db1.add_run()
-        vertical_para = (
-            f"Schema markup is important for {site_name} because it helps search engines better understand and present your property in search results. For hotels, this can directly impact visibility, click-through rates, and bookings."
-            if is_hotel
-            else f"Schema markup helps search engines understand and present {site_name} accurately in search results—directly improving visibility, qualified traffic, and conversions."
-        )
+        if is_hotel:
+            vertical_para = f"Schema markup is important for {site_name} because it helps search engines present your property, rooms, and amenities in search results—directly impacting visibility, click-through rates, and bookings."
+            b3 = "Increased direct bookings"
+            diag_b3 = "Increased\ndirect bookings"
+        elif is_ecommerce:
+            vertical_para = f"Schema markup helps search engines showcase {site_name}'s products, pricing, and availability accurately—directly improving visibility, qualified traffic, and product conversions."
+            b3 = "Higher product conversions"
+            diag_b3 = "Higher product\nconversions"
+        else:
+            vertical_para = f"Schema markup helps search engines understand {site_name}'s agency, services, and expertise accurately—directly improving search visibility, authority, and qualified leads."
+            b3 = "More qualified leads"
+            diag_b3 = "More qualified\nleads"
+
         r_db1.text = (
             "Schema markup, also known as structured data markup, makes it easier for search engines "
             "like Google and Bing to categorize and display information clearly, enabling richer search results and stronger click-through rates.\n\n"
@@ -441,7 +472,6 @@ def export_before_after_pptx(
         r_bh.font.bold = True
         r_bh.font.color.rgb = TEXT_DARK
 
-        b3 = "Increased direct bookings" if is_hotel else "Higher search visibility & conversions"
         for btxt in [
             "Rich results in Google",
             "Improved local & brand SEO",
@@ -459,22 +489,22 @@ def export_before_after_pptx(
 
         def_diag = render_definition_diagram_png(
             tmp / "def_hub.png",
-            benefit_3="Increased\ndirect bookings" if is_hotel else "Higher search\nvisibility",
+            benefit_3=diag_b3,
         )
         _add_picture_fit(s2, def_diag, Inches(6.15), Inches(1.15), Inches(6.65), Inches(5.65))
 
-        summaries = [summarize_before_after(page, slide_name=sname) for page, sname in zip(analysis.pages, slide_names)]
+        summaries = [summarize_before_after(page, slide_name=sname) for page, sname in zip(audit_pages, slide_names)]
         if include_exec_summary:
             _add_executive_summary_slide(
                 prs,
                 blank_layout,
                 site_name=site_name,
-                page_count=len(analysis.pages),
+                page_count=len(audit_pages),
                 summaries=summaries,
             )
 
         # Before & After Slide Pairs
-        for idx, (page, sname, summary) in enumerate(zip(analysis.pages, slide_names, summaries)):
+        for idx, (page, sname, summary) in enumerate(zip(audit_pages, slide_names, summaries)):
             tab_link = _find_tab_url(page, doc_url, doc_tabs)
 
             b_rrt = render_rich_results_card_png(summary["before_audit"], tmp / f"p{idx}_b_rrt.png")
@@ -553,7 +583,8 @@ def render_before_after_ppt_html(
     site_name = analysis.profile.site_name or "Website"
     title = doc_title.strip() or f"{site_name} - Schema Optimization"
 
-    slide_names = assign_unique_slide_names(analysis.pages)
+    audit_pages = _filter_and_dedup_pages(analysis.pages)
+    slide_names = assign_unique_slide_names(audit_pages)
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp = Path(tmpdir)
         svg_hub = """<svg viewBox="0 0 460 260" xmlns="http://www.w3.org/2000/svg" class="def-hub" aria-label="Schema Hub Diagram">

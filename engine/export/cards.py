@@ -190,36 +190,36 @@ def _fmt_count_label(count: int, singular: str, plural: str) -> str:
 def render_definition_diagram_png(
     out_path: Path,
     *,
-    width: int = 900,
-    height: int = 640,
+    width: int = 750,
+    height: int = 520,
     benefit_3: str = "Higher search\nvisibility",
 ) -> Path:
-    """Render a crisp, high-DPI hub-and-spoke SCHEMA diagram with vector icons and bold labels."""
+    """Render a crisp, high-DPI hub-and-spoke SCHEMA diagram with 38px hub & 20px box labels."""
     scale = 2
     W, H = width * scale, height * scale
     img = Image.new("RGB", (W, H), "#FFFFFF")
     draw = ImageDraw.Draw(img)
 
-    cx, cy = W // 2, int(H * 0.54)
-    r_hub = 92 * scale
-    font_hub = _load_font(28 * scale, bold=True)
-    font_pill = _load_font(16 * scale, bold=True)
+    cx, cy = W // 2, int(H * 0.55)
+    r_hub = 88 * scale
+    font_hub = _load_font(38 * scale, bold=True)
+    font_pill = _load_font(20 * scale, bold=True)
 
     nodes = [
-        (0, -210, "Rich results\nin Google", "search"),
-        (245, -75, "Improved\nlocal SEO", "pin"),
-        (175, 165, benefit_3, "chart"),
-        (-175, 165, "Voice & AI\nsearch ready", "mic"),
-        (-245, -75, "Trust and\ncredibility", "badge"),
+        (0, -172, "Rich results\nin Google", "search"),
+        (242, -55, "Improved\nlocal SEO", "pin"),
+        (165, 145, benefit_3, "chart"),
+        (-165, 145, "Voice & AI\nsearch ready", "mic"),
+        (-242, -55, "Trust and\ncredibility", "badge"),
     ]
 
     for dx, dy, label, icon_kind in nodes:
         tx, ty = cx + dx * scale, cy + dy * scale
         ang = math.atan2(ty - cy, tx - cx)
-        sx = int(cx + (r_hub + 8 * scale) * math.cos(ang))
-        sy = int(cy + (r_hub + 8 * scale) * math.sin(ang))
-        ex = int(tx - 88 * scale * math.cos(ang))
-        ey = int(ty - 36 * scale * math.sin(ang))
+        sx = int(cx + (r_hub + 6 * scale) * math.cos(ang))
+        sy = int(cy + (r_hub + 6 * scale) * math.sin(ang))
+        ex = int(tx - 98 * scale * math.cos(ang))
+        ey = int(ty - 40 * scale * math.sin(ang))
         draw.line([(sx, sy), (ex, ey)], fill="#34627A", width=3 * scale)
         ah = 10 * scale
         a1 = ang + math.radians(150)
@@ -229,27 +229,28 @@ def render_definition_diagram_png(
             fill="#34627A",
         )
 
-        iy = ty - 52 * scale
+        # 44x44px crisp filled icon above each box
+        iy = ty - 62 * scale
         if icon_kind == "search":
-            draw.ellipse([(tx - 11 * scale, iy - 11 * scale), (tx + 7 * scale, iy + 7 * scale)], outline="#F29900", width=3 * scale)
-            draw.line([(tx + 5 * scale, iy + 5 * scale), (tx + 13 * scale, iy + 13 * scale)], fill="#F29900", width=3 * scale)
+            draw.ellipse([(tx - 16 * scale, iy - 16 * scale), (tx + 10 * scale, iy + 10 * scale)], outline="#F29900", width=4 * scale)
+            draw.line([(tx + 8 * scale, iy + 8 * scale), (tx + 20 * scale, iy + 20 * scale)], fill="#F29900", width=5 * scale)
         elif icon_kind == "pin":
-            draw.ellipse([(tx - 9 * scale, iy - 12 * scale), (tx + 9 * scale, iy + 6 * scale)], fill="#34627A")
-            draw.polygon([(tx - 8 * scale, iy + 1 * scale), (tx + 8 * scale, iy + 1 * scale), (tx, iy + 14 * scale)], fill="#34627A")
-            draw.ellipse([(tx - 3 * scale, iy - 6 * scale), (tx + 3 * scale, iy)], fill="#FFFFFF")
+            draw.ellipse([(tx - 14 * scale, iy - 18 * scale), (tx + 14 * scale, iy + 10 * scale)], fill="#34627A")
+            draw.polygon([(tx - 12 * scale, iy + 2 * scale), (tx + 12 * scale, iy + 2 * scale), (tx, iy + 22 * scale)], fill="#34627A")
+            draw.ellipse([(tx - 5 * scale, iy - 9 * scale), (tx + 5 * scale, iy + 1 * scale)], fill="#FFFFFF")
         elif icon_kind == "chart":
-            draw.rectangle([(tx - 12 * scale, iy + 2 * scale), (tx - 6 * scale, iy + 12 * scale)], fill="#1E8E3E")
-            draw.rectangle([(tx - 3 * scale, iy - 4 * scale), (tx + 3 * scale, iy + 12 * scale)], fill="#1E8E3E")
-            draw.rectangle([(tx + 6 * scale, iy - 10 * scale), (tx + 12 * scale, iy + 12 * scale)], fill="#1E8E3E")
+            draw.rectangle([(tx - 18 * scale, iy + 4 * scale), (tx - 8 * scale, iy + 20 * scale)], fill="#1E8E3E")
+            draw.rectangle([(tx - 5 * scale, iy - 6 * scale), (tx + 5 * scale, iy + 20 * scale)], fill="#1E8E3E")
+            draw.rectangle([(tx + 8 * scale, iy - 16 * scale), (tx + 18 * scale, iy + 20 * scale)], fill="#1E8E3E")
         elif icon_kind == "mic":
-            draw.rounded_rectangle([(tx - 5 * scale, iy - 12 * scale), (tx + 5 * scale, iy + 4 * scale)], radius=5 * scale, fill="#D93025")
-            draw.line([(tx, iy + 4 * scale), (tx, iy + 12 * scale)], fill="#5F6368", width=2 * scale)
-            draw.line([(tx - 7 * scale, iy + 12 * scale), (tx + 7 * scale, iy + 12 * scale)], fill="#5F6368", width=2 * scale)
+            draw.rounded_rectangle([(tx - 8 * scale, iy - 18 * scale), (tx + 8 * scale, iy + 6 * scale)], radius=8 * scale, fill="#D93025")
+            draw.line([(tx, iy + 6 * scale), (tx, iy + 18 * scale)], fill="#5F6368", width=3 * scale)
+            draw.line([(tx - 11 * scale, iy + 18 * scale), (tx + 11 * scale, iy + 18 * scale)], fill="#5F6368", width=3 * scale)
         else:
-            draw.ellipse([(tx - 11 * scale, iy - 11 * scale), (tx + 11 * scale, iy + 11 * scale)], fill="#F29900")
-            draw.ellipse([(tx - 5 * scale, iy - 5 * scale), (tx + 5 * scale, iy + 5 * scale)], fill="#FFFFFF")
+            draw.ellipse([(tx - 17 * scale, iy - 17 * scale), (tx + 17 * scale, iy + 17 * scale)], fill="#F29900")
+            draw.ellipse([(tx - 8 * scale, iy - 8 * scale), (tx + 8 * scale, iy + 8 * scale)], fill="#FFFFFF")
 
-        bw, bh = 186 * scale, 62 * scale
+        bw, bh = 210 * scale, 76 * scale
         x0, y0, x1, y1 = tx - bw // 2, ty - bh // 2, tx + bw // 2, ty + bh // 2
         draw.rounded_rectangle([(x0, y0), (x1, y1)], radius=10 * scale, fill="#34627A")
         draw.multiline_text((tx, ty), label, fill="#FFFFFF", font=font_pill, anchor="mm", align="center", spacing=5 * scale)
@@ -267,26 +268,26 @@ def render_rich_results_card_png(
     out_path: Path,
     *,
     is_after: bool = False,
-    width: int = 1020,
+    width: int = 920,
 ) -> Path:
-    """Render a crisp, pixel-accurate Google Rich Results Test card."""
+    """Render a crisp, pixel-accurate Google Rich Results Test card (920px base @ 2x)."""
     rows = _aggregate_detections_for_card(audit.get("detections") or [])
-    header_h = 30
-    row_h = 56
+    header_h = 34
+    row_h = 64
     pad_b = 10
-    card_h = len(rows) * row_h if rows else 76
+    card_h = len(rows) * row_h if rows else 84
     height = header_h + card_h + pad_b
 
     scale = 2
     W, H = width * scale, height * scale
     img = Image.new("RGB", (W, H), "#FFFFFF")
     draw = ImageDraw.Draw(img)
-    font_hdr = _load_font(14 * scale, bold=False)
-    font_title = _load_font(16 * scale, bold=False)
-    font_sub = _load_font(15 * scale, bold=False)
-    font_warn = _load_font(13 * scale, bold=False)
+    font_hdr = _load_font(16 * scale, bold=False)
+    font_title = _load_font(18 * scale, bold=False)
+    font_sub = _load_font(17 * scale, bold=False)
+    font_warn = _load_font(15 * scale, bold=False)
 
-    draw.text((12 * scale, 14 * scale), "Detected structured data", fill="#5F6368", font=font_hdr, anchor="lm")
+    draw.text((12 * scale, 16 * scale), "Detected structured data", fill="#5F6368", font=font_hdr, anchor="lm")
 
     card_top = header_h * scale
     card_bot = (header_h + card_h) * scale
@@ -300,44 +301,44 @@ def render_rich_results_card_png(
 
     if not rows:
         cy = card_top + (card_h * scale) // 2
-        draw.ellipse([(26 * scale, cy - 13 * scale), (52 * scale, cy + 13 * scale)], outline="#5F6368", width=2 * scale)
-        draw.text((39 * scale, cy), "i", fill="#5F6368", font=font_title, anchor="mm")
-        draw.text((66 * scale, cy - 11 * scale), "No items detected", fill="#202124", font=font_title, anchor="lm")
-        draw.text((66 * scale, cy + 12 * scale), "Page does not contain Rich Result structured data yet.", fill="#5F6368", font=font_warn, anchor="lm")
+        draw.ellipse([(26 * scale, cy - 14 * scale), (54 * scale, cy + 14 * scale)], outline="#5F6368", width=2 * scale)
+        draw.text((40 * scale, cy), "i", fill="#5F6368", font=font_title, anchor="mm")
+        draw.text((70 * scale, cy - 12 * scale), "No items detected", fill="#202124", font=font_title, anchor="lm")
+        draw.text((70 * scale, cy + 13 * scale), "Page does not contain Rich Result structured data yet.", fill="#5F6368", font=font_warn, anchor="lm")
     else:
         for idx, row in enumerate(rows):
             y0 = card_top + idx * row_h * scale
             if idx > 0:
                 draw.line([(10 * scale, y0), (W - 10 * scale, y0)], fill="#E0E0E0", width=2)
             cy = y0 + (row_h * scale) // 2
-            cx = 36 * scale
-            r = 12 * scale
+            cx = 38 * scale
+            r = 14 * scale
             if row["has_errors"]:
                 draw.ellipse([(cx - r, cy - r), (cx + r, cy + r)], fill="#D93025")
                 draw.text((cx, cy), "!", fill="#FFFFFF", font=font_title, anchor="mm")
             else:
                 draw.ellipse([(cx - r, cy - r), (cx + r, cy + r)], fill="#1E8E3E")
                 draw.line(
-                    [(cx - 5 * scale, cy), (cx - 1 * scale, cy + 5 * scale), (cx + 6 * scale, cy - 5 * scale)],
+                    [(cx - 6 * scale, cy), (cx - 1 * scale, cy + 6 * scale), (cx + 7 * scale, cy - 6 * scale)],
                     fill="#FFFFFF",
                     width=3 * scale,
                 )
 
-            draw.text((64 * scale, cy), row["feature"], fill="#202124", font=font_title, anchor="lm")
+            draw.text((68 * scale, cy), row["feature"], fill="#202124", font=font_title, anchor="lm")
 
             cnt = row["count"]
             noun = "item" if cnt == 1 else "items"
             show_warn = (not is_after) and row["has_warnings"] and not row["has_errors"]
             status_txt = f"{cnt} invalid {noun}" if row["has_errors"] else f"{cnt} valid {noun} detected"
-            status_y = (cy - 10 * scale) if (row["has_errors"] or show_warn) else cy
-            draw.text((380 * scale, status_y), status_txt, fill="#202124", font=font_sub, anchor="lm")
+            status_y = (cy - 11 * scale) if (row["has_errors"] or show_warn) else cy
+            draw.text((360 * scale, status_y), status_txt, fill="#202124", font=font_sub, anchor="lm")
 
             if row["has_errors"]:
-                draw.ellipse([(380 * scale, cy + 6 * scale), (388 * scale, cy + 14 * scale)], fill="#D93025")
-                draw.text((395 * scale, cy + 10 * scale), "Required fields missing", fill="#D93025", font=font_warn, anchor="lm")
+                draw.ellipse([(360 * scale, cy + 7 * scale), (370 * scale, cy + 17 * scale)], fill="#D93025")
+                draw.text((378 * scale, cy + 12 * scale), "Required fields missing", fill="#D93025", font=font_warn, anchor="lm")
             elif show_warn:
-                draw.ellipse([(380 * scale, cy + 6 * scale), (388 * scale, cy + 14 * scale)], fill="#F29900")
-                draw.text((395 * scale, cy + 10 * scale), "Non-critical issues detected", fill="#5F6368", font=font_warn, anchor="lm")
+                draw.ellipse([(360 * scale, cy + 7 * scale), (370 * scale, cy + 17 * scale)], fill="#F29900")
+                draw.text((378 * scale, cy + 12 * scale), "Non-critical issues detected", fill="#5F6368", font=font_warn, anchor="lm")
 
             draw.text((W - 28 * scale, cy), ">", fill="#5F6368", font=font_title, anchor="rm")
 
@@ -359,9 +360,9 @@ def render_schema_validator_card_png(
     *,
     errors: int = 0,
     warnings: int = 0,
-    width: int = 1020,
+    width: int = 920,
 ) -> Path:
-    """Render a crisp, high-legibility validator.schema.org card featuring up to 3 key entities."""
+    """Render a crisp, high-legibility validator.schema.org card (920px base @ 2x)."""
     graph = schema_payload.get("@graph")
     nodes = graph if isinstance(graph, list) else ([schema_payload] if schema_payload else [])
     clean_nodes = [n for n in nodes if isinstance(n, dict) and n.get("@type")]
@@ -403,9 +404,10 @@ def render_schema_validator_card_png(
     W, H = width * scale, height * scale
     img = Image.new("RGB", (W, H), "#FAFAFA")
     draw = ImageDraw.Draw(img)
-    font_head = _load_font(22 * scale, bold=True)
-    font_card = _load_font(16 * scale, bold=True)
+    font_head = _load_font(24 * scale, bold=True)
+    font_card = _load_font(19 * scale, bold=True)
     font_small = _load_font(14 * scale, bold=False)
+    font_stat = _load_font(15 * scale, bold=False)
 
     draw.rectangle([(0, 0), (W, header_h * scale)], fill="#FFFFFF")
     draw.line([(0, header_h * scale), (W, header_h * scale)], fill="#DADCE0", width=2)
@@ -413,9 +415,9 @@ def render_schema_validator_card_png(
 
     tot_err = sum(r[2] for r in card_rows) if card_rows else errors
     tot_warn = sum(r[3] for r in card_rows) if card_rows else warnings
-    draw.text((W - 220 * scale, (header_h // 2) * scale), _fmt_count_label(tot_err, "ERROR", "ERRORS"), fill="#D93025" if tot_err else "#202124", font=font_small, anchor="rm")
-    draw.text((W - 110 * scale, (header_h // 2) * scale), _fmt_count_label(tot_warn, "WARNING", "WARNINGS"), fill="#F29900" if tot_warn else "#202124", font=font_small, anchor="rm")
-    draw.text((W - 18 * scale, (header_h // 2) * scale), _fmt_count_label(len(clean_nodes), "ITEM", "ITEMS"), fill="#202124", font=font_small, anchor="rm")
+    draw.text((W - 240 * scale, (header_h // 2) * scale), _fmt_count_label(tot_err, "ERROR", "ERRORS"), fill="#D93025" if tot_err else "#202124", font=font_stat, anchor="rm")
+    draw.text((W - 120 * scale, (header_h // 2) * scale), _fmt_count_label(tot_warn, "WARNING", "WARNINGS"), fill="#F29900" if tot_warn else "#202124", font=font_stat, anchor="rm")
+    draw.text((W - 18 * scale, (header_h // 2) * scale), _fmt_count_label(len(clean_nodes), "ITEM", "ITEMS"), fill="#202124", font=font_stat, anchor="rm")
 
     if not card_rows:
         draw.rounded_rectangle(
@@ -439,9 +441,9 @@ def render_schema_validator_card_png(
             warn_txt = _fmt_count_label(n_warn, "WARNING", "WARNINGS")
             err_col = "#D93025" if n_err else "#202124"
             warn_col = "#F29900" if n_warn else "#202124"
-            draw.text((W - 220 * scale, y0 + 31 * scale), err_txt, fill=err_col, font=font_small, anchor="rm")
-            draw.text((W - 110 * scale, y0 + 31 * scale), warn_txt, fill=warn_col, font=font_small, anchor="rm")
-            draw.text((W - 22 * scale, y0 + 31 * scale), "1 ITEM", fill="#202124", font=font_small, anchor="rm")
+            draw.text((W - 240 * scale, y0 + 31 * scale), err_txt, fill=err_col, font=font_stat, anchor="rm")
+            draw.text((W - 120 * scale, y0 + 31 * scale), warn_txt, fill=warn_col, font=font_stat, anchor="rm")
+            draw.text((W - 22 * scale, y0 + 31 * scale), "1 ITEM", fill="#202124", font=font_stat, anchor="rm")
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     img.save(out_path, format="PNG")
