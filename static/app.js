@@ -1753,8 +1753,10 @@ async function openExportDialog() {
       const a = document.createElement("a");
       a.href = url;
       a.download = `${state.schema.name}-schema-optimization.pptx`;
+      document.body.appendChild(a);
       a.click();
-      URL.revokeObjectURL(url);
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
       setProg(100, "Done! Your PPTX is ready.");
       setTimeout(() => progWrap?.classList.add("hidden"), 2500);
       statusEl.textContent = `Downloaded ${state.schema.name}-schema-optimization.pptx.`;
