@@ -1680,13 +1680,39 @@ async function openExportDialog() {
     try {
       let templateB64 = null;
       if (tplFile) {
-        if (tplFile.size > 3 * 1024 * 1024) {
-          statusEl.textContent = `Template exceeds 3MB serverless limit; using built-in agency theme for ${tabCount} pages...`;
+        let uploadBytes = new Uint8Array(await tplFile.arrayBuffer());
+        if (uploadBytes.length > 2.5 * 1024 * 1024) {
+          statusEl.textContent = `Compressing uploaded PPTX template (${(uploadBytes.length / 1048576).toFixed(1)}MB)...`;
+          try {
+            if (!window.JSZip) {
+              await new Promise((resolve, reject) => {
+                const s = document.createElement("script");
+                s.src = "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js";
+                s.onload = resolve;
+                s.onerror = reject;
+                document.head.appendChild(s);
+              });
+            }
+            const zip = await window.JSZip.loadAsync(uploadBytes);
+            Object.keys(zip.files).forEach((name) => {
+              if (name.startsWith("ppt/media/") && zip.files[name]._data && zip.files[name]._data.uncompressedSize > 50 * 1024) {
+                zip.remove(name);
+              }
+            });
+            uploadBytes = await zip.generateAsync({
+              type: "uint8array",
+              compression: "DEFLATE",
+              compressionOptions: { level: 9 },
+            });
+          } catch (_zipErr) {
+            // Fall through to size check below
+          }
+        }
+        if (uploadBytes.length > 3.2 * 1024 * 1024) {
+          statusEl.textContent = `Template still exceeds 3.2MB after compression; using built-in agency theme for ${tabCount} pages...`;
         } else {
-          const buf = await tplFile.arrayBuffer();
-          const bytes = new Uint8Array(buf);
           let bin = "";
-          for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+          for (let i = 0; i < uploadBytes.length; i++) bin += String.fromCharCode(uploadBytes[i]);
           templateB64 = btoa(bin);
         }
       }
