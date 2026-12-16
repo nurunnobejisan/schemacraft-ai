@@ -350,6 +350,33 @@ def _filter_and_dedup_pages(pages: List[PageSchemaResult]) -> List[PageSchemaRes
     return deduped or filtered[:6]
 
 
+_TEMPLATE_LEAKAGE_STRINGS = (
+    "maison métier",
+    "maison metier",
+    "maisonmetier.com",
+    "salon salon",
+    "the breakfast room",
+    "smoothie king center",
+)
+
+
+def _run_pptx_guardrails(prs: Any, summaries: List[Dict[str, Any]]) -> Dict[str, int]:
+    """Verify zero template data leakage and zero (After) errors before saving."""
+    leakage_count = 0
+    for s_idx, slide in enumerate(prs.slides, start=1):
+        slide_txt = " ".join(sh.text for sh in slide.shapes if sh.has_text_frame).lower()
+        for bad in _TEMPLATE_LEAKAGE_STRINGS:
+            if bad in slide_txt:
+                leakage_count += 1
+                raise ValueError(f"Template data leakage detected on slide {s_idx}: found '{bad}'")
+
+    total_after_errors = sum(int((s.get("after_audit") or {}).get("error_count", 0)) for s in summaries)
+    if total_after_errors > 0:
+        raise ValueError(f"Zero-error (After) gate failed: {total_after_errors} error(s) detected")
+
+    return {"template_leakage_count": leakage_count, "total_after_errors": total_after_errors}
+
+
 def export_before_after_pptx(
     analysis: SiteAnalysisResult,
     out_path: Union[str, Path],
@@ -359,6 +386,7 @@ def export_before_after_pptx(
     include_exec_summary: bool = False,
     agency_name: str = "",
     agency_logo_path: Optional[Union[str, Path]] = None,
+    template_path: Optional[Union[str, Path]] = None,
 ) -> Path:
     """Export a 16:9 (13.333" x 7.5") Before/After Schema Optimization .pptx matching the agency reference deck."""
     dest = Path(out_path)
@@ -567,6 +595,7 @@ def export_before_after_pptx(
         if 1 < idx < total_slides:
             _add_slide_footer(sl, idx, total_slides)
 
+    _run_pptx_guardrails(prs, summaries)
     prs.save(str(dest))
     return dest
 
