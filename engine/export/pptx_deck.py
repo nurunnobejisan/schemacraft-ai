@@ -142,8 +142,8 @@ def _add_comparison_slide(
     # Clean 2x2 Pure White Comparison Table matching reference slide geometry
     table_shape = slide.shapes.add_table(2, 2, Inches(0.17), Inches(1.44), Inches(9.66), Inches(3.98))
     tbl = table_shape.table
-    tbl.columns[0].width = Inches(1.38)
-    tbl.columns[1].width = Inches(8.28)
+    tbl.columns[0].width = Inches(1.58)
+    tbl.columns[1].width = Inches(8.08)
     tbl.rows[0].height = Inches(1.99)
     tbl.rows[1].height = Inches(1.99)
 
@@ -172,7 +172,7 @@ def _add_comparison_slide(
 
         c1.text = ""
         row_top = Inches(1.44 + r_idx * 1.99 + 0.08)
-        _add_picture_fit(slide, png_path, Inches(1.68), row_top, Inches(8.02), Inches(1.83))
+        _add_picture_fit(slide, png_path, Inches(1.88), row_top, Inches(7.82), Inches(1.83))
 
 
 def export_before_after_pptx(
@@ -207,7 +207,7 @@ def export_before_after_pptx(
     gear_bot.line.color.rgb = WHITE
     gear_bot.line.width = Pt(1)
 
-    tb_cov = s1.shapes.add_textbox(Inches(0.55), Inches(1.70), Inches(5.8), Inches(1.85))
+    tb_cov = s1.shapes.add_textbox(Inches(0.55), Inches(1.45), Inches(5.8), Inches(2.15))
     tf_c = tb_cov.text_frame
     tf_c.word_wrap = True
     p_c1 = tf_c.paragraphs[0]
@@ -226,7 +226,7 @@ def export_before_after_pptx(
     r_c2.font.size = Pt(22)
     r_c2.font.color.rgb = WHITE
 
-    line_acc = s1.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0.55), Inches(3.62), Inches(3.4), Inches(0.03))
+    line_acc = s1.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0.55), Inches(3.85), Inches(3.4), Inches(0.03))
     line_acc.fill.solid()
     line_acc.fill.fore_color.rgb = GREEN_ACCENT
     line_acc.line.fill.background()

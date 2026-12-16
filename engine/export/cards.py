@@ -225,9 +225,8 @@ def render_definition_diagram_png(out_path: Path, *, width: int = 860, height: i
     draw.ellipse([(cx - r_hub, cy - r_hub), (cx + r_hub, cy + r_hub)], fill="#FFFFFF", outline="#2B5B75", width=4 * scale)
     draw.text((cx, cy), "SCHEMA", fill="#1A1A1A", font=font_hub, anchor="mm")
 
-    final_img = img.resize((width, height), Image.Resampling.LANCZOS)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    final_img.save(out_path, format="PNG")
+    img.save(out_path, format="PNG")
     return out_path
 
 
@@ -296,9 +295,8 @@ def render_rich_results_card_png(
             draw.text((W - 26 * scale, cy), ">", fill="#5F6368", font=font_title, anchor="rm")
         draw.line([(12 * scale, (pad_y + len(rows) * row_h) * scale), (W - 12 * scale, (pad_y + len(rows) * row_h) * scale)], fill="#E0E0E0", width=2)
 
-    final_img = img.resize((width, height), Image.Resampling.LANCZOS)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    final_img.save(out_path, format="PNG")
+    img.save(out_path, format="PNG")
     return out_path
 
 
@@ -395,9 +393,8 @@ def render_schema_validator_card_png(
             draw.text((W - 135 * scale, y0 + 34 * scale), err_txt, fill=err_col, font=font_small, anchor="rm")
             draw.text((W - 28 * scale, y0 + 34 * scale), warn_txt, fill=warn_col, font=font_small, anchor="rm")
 
-    final_img = img.resize((width, height), Image.Resampling.LANCZOS)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    final_img.save(out_path, format="PNG")
+    img.save(out_path, format="PNG")
     return out_path
 
 
