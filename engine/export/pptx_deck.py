@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+import re
 import tempfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
@@ -26,18 +27,38 @@ from .cards import (
     summarize_before_after,
 )
 
-# Exact 16:9 slide dimensions (9144000 x 5143500 EMU = 10" x 5.625")
-SLIDE_W = Inches(10.0)
-SLIDE_H = Inches(5.625)
+# Exact 16:9 Widescreen slide dimensions (13.333" x 7.5")
+SLIDE_W = Inches(13.333333)
+SLIDE_H = Inches(7.5)
 
-PURPLE_DARK = RGBColor(0x46, 0x2B, 0x7A)
+PURPLE_DARK = RGBColor(0x4B, 0x2C, 0x7A)
 PURPLE_LIGHT = RGBColor(0x8D, 0x7B, 0xB3)
-GREEN_ACCENT = RGBColor(0x8B, 0xC3, 0x4A)
+GREEN_ACCENT = RGBColor(0x9A, 0xB9, 0x5B)
 TEAL_LINK = RGBColor(0x00, 0x89, 0x7B)
-TEXT_DARK = RGBColor(0x11, 0x11, 0x11)
+TEXT_DARK = RGBColor(0x1F, 0x29, 0x37)
 TEXT_MUTED = RGBColor(0x5F, 0x63, 0x68)
-BORDER_GRAY = RGBColor(0x9E, 0x9E, 0x9E)
+BORDER_GRAY = RGBColor(0xDA, 0xDC, 0xE0)
 WHITE = RGBColor(0xFF, 0xFF, 0xFF)
+
+
+def _clean_brand_name(raw_name: str, fallback_url: str = "") -> str:
+    """Extract a clean brand name, stripping taglines, pipes, dashes, and domain suffixes."""
+    name = (raw_name or "").strip()
+    for sep in (" | ", " – ", " — ", " - ", ": "):
+        if sep in name:
+            parts = [pt.strip() for pt in name.split(sep) if pt.strip()]
+            # Prefer the part that looks like a brand/domain or isn't a generic tagline
+            if len(parts) >= 2 and any(ext in parts[-1].lower() for ext in (".com", ".net", ".org", ".io", "store", "shop")):
+                name = parts[-1]
+            elif parts:
+                name = parts[0]
+            break
+    name = re.sub(r"\.(com|net|org|io|co|us|uk)\b", "", name, flags=re.IGNORECASE)
+    name = re.sub(r"\b(Store|Shop|Official Site|Home)\b$", "", name, flags=re.IGNORECASE).strip()
+    if not name and fallback_url:
+        host = fallback_url.split("//")[-1].split("/")[0].replace("www.", "")
+        name = host.split(".")[0].replace("-", " ").title()
+    return name or "Website"
 
 
 def _set_slide_bg(slide: Any, color: RGBColor) -> None:
@@ -91,22 +112,15 @@ def _find_tab_url(page: PageSchemaResult, doc_url: str, doc_tabs: Optional[List[
     return doc_url or page.canonical_url
 
 
-def _add_slide_footer(slide: Any, site_name: str, slide_num: int, total_slides: int) -> None:
-    """Add a subtle branded footer and slide number to content slides."""
-    tb_l = slide.shapes.add_textbox(Inches(0.38), Inches(5.36), Inches(6.5), Inches(0.22))
-    r_l = tb_l.text_frame.paragraphs[0].add_run()
-    r_l.text = f"{site_name}  •  Schema Markup Optimization Report"
-    r_l.font.name = "Lato"
-    r_l.font.size = Pt(8.5)
-    r_l.font.color.rgb = TEXT_MUTED
-
-    tb_r = slide.shapes.add_textbox(Inches(8.2), Inches(5.36), Inches(1.42), Inches(0.22))
+def _add_slide_footer(slide: Any, slide_num: int, total_slides: int) -> None:
+    """Add a minimal slide number in the bottom-right corner only."""
+    tb_r = slide.shapes.add_textbox(Inches(11.6), Inches(7.12), Inches(1.4), Inches(0.26))
     p_r = tb_r.text_frame.paragraphs[0]
     p_r.alignment = PP_ALIGN.RIGHT
     r_r = p_r.add_run()
-    r_r.text = f"{slide_num} / {total_slides}"
-    r_r.font.name = "Lato"
-    r_r.font.size = Pt(8.5)
+    r_r.text = str(slide_num)
+    r_r.font.name = "Inter"
+    r_r.font.size = Pt(10)
     r_r.font.color.rgb = TEXT_MUTED
 
 
@@ -127,59 +141,45 @@ def _add_comparison_slide(
     _set_slide_bg(slide, WHITE)
 
     # Clean Title (auto-sizes down for long product titles so it never overlaps summary)
-    tb_title = slide.shapes.add_textbox(Inches(0.38), Inches(0.15), Inches(8.15), Inches(0.45))
+    tb_title = slide.shapes.add_textbox(Inches(0.55), Inches(0.28), Inches(12.2), Inches(0.55))
     tf_t = tb_title.text_frame
     tf_t.word_wrap = True
     p_t = tf_t.paragraphs[0]
     r_t = p_t.add_run()
     r_t.text = title_text
-    r_t.font.name = "Lato"
-    r_t.font.size = Pt(24 if len(title_text) <= 42 else (20 if len(title_text) <= 54 else 17))
+    r_t.font.name = "Inter"
+    r_t.font.size = Pt(26 if len(title_text) <= 48 else (22 if len(title_text) <= 62 else 18))
     r_t.font.bold = True
     r_t.font.color.rgb = TEXT_DARK
 
-    # Color-coded BEFORE / AFTER status pill in top-right
-    pill = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(8.68), Inches(0.20), Inches(1.14), Inches(0.30))
-    pill.fill.solid()
-    pill.fill.fore_color.rgb = RGBColor(0xE6, 0xF4, 0xEA) if is_after else RGBColor(0xFC, 0xE8, 0xE6)
-    pill.line.fill.background()
-    p_pill = pill.text_frame.paragraphs[0]
-    p_pill.alignment = PP_ALIGN.CENTER
-    r_pill = p_pill.add_run()
-    r_pill.text = "AFTER" if is_after else "BEFORE"
-    r_pill.font.name = "Lato"
-    r_pill.font.size = Pt(10)
-    r_pill.font.bold = True
-    r_pill.font.color.rgb = RGBColor(0x1E, 0x8E, 0x3E) if is_after else RGBColor(0xD9, 0x30, 0x25)
-
-    # Executive Summary + clickable [here] link
-    tb_sub = slide.shapes.add_textbox(Inches(0.48), Inches(0.65), Inches(9.12), Inches(0.70))
+    # 1-Line Summary Subtitle + clickable [here] link
+    tb_sub = slide.shapes.add_textbox(Inches(0.55), Inches(0.86), Inches(12.2), Inches(0.65))
     tf_s = tb_sub.text_frame
     tf_s.word_wrap = True
     p_s = tf_s.paragraphs[0]
-    p_s.line_spacing = 1.15
+    p_s.line_spacing = 1.2
     body_prefix = summary_text.replace("[here].", "").replace("[here]", "").rstrip()
     r_body = p_s.add_run()
     r_body.text = body_prefix + " "
-    r_body.font.name = "Lato"
-    r_body.font.size = Pt(12.5)
+    r_body.font.name = "Inter"
+    r_body.font.size = Pt(14)
     r_body.font.color.rgb = TEXT_MUTED
 
     r_link = p_s.add_run()
     r_link.text = "[here]"
-    r_link.font.name = "Lato"
-    r_link.font.size = Pt(12.5)
+    r_link.font.name = "Inter"
+    r_link.font.size = Pt(14)
     r_link.font.color.rgb = TEAL_LINK
     r_link.font.underline = True
     r_link.hyperlink.address = link_url
 
-    # Clean 2x2 Pure White Comparison Table matching reference slide geometry
-    table_shape = slide.shapes.add_table(2, 2, Inches(0.17), Inches(1.44), Inches(9.66), Inches(3.86))
+    # Clean 2x2 Pure White Comparison Table (13.333" x 7.5" widescreen)
+    table_shape = slide.shapes.add_table(2, 2, Inches(0.32), Inches(1.62), Inches(12.69), Inches(5.32))
     tbl = table_shape.table
-    tbl.columns[0].width = Inches(1.65)
-    tbl.columns[1].width = Inches(8.01)
-    tbl.rows[0].height = Inches(1.93)
-    tbl.rows[1].height = Inches(1.93)
+    tbl.columns[0].width = Inches(1.95)
+    tbl.columns[1].width = Inches(10.74)
+    tbl.rows[0].height = Inches(2.66)
+    tbl.rows[1].height = Inches(2.66)
 
     row_specs = [
         (0, "Rich Search\nResult", rrt_url, rrt_png),
@@ -190,25 +190,24 @@ def _add_comparison_slide(
         c1 = tbl.cell(r_idx, 1)
         _set_cell_white(c0)
         _set_cell_white(c1)
-        _set_cell_border(c0)
-        _set_cell_border(c1)
-        c0.margin_left = Inches(0.10)
-        c0.margin_right = Inches(0.08)
+        _set_cell_border(c0, color_hex="DADCE0")
+        _set_cell_border(c1, color_hex="DADCE0")
+        c0.margin_left = Inches(0.14)
+        c0.margin_right = Inches(0.10)
 
         p0 = c0.text_frame.paragraphs[0]
         p0.alignment = PP_ALIGN.LEFT
         run0 = p0.add_run()
         run0.text = label
-        run0.font.name = "Lato"
-        run0.font.size = Pt(12.5)
+        run0.font.name = "Inter"
+        run0.font.size = Pt(15)
         run0.font.bold = True
-        run0.font.color.rgb = TEAL_LINK
-        run0.font.underline = True
+        run0.font.color.rgb = TEAL_LINK if is_after else TEXT_DARK
         run0.hyperlink.address = url_target
 
         c1.text = ""
-        row_top = Inches(1.44 + r_idx * 1.93 + 0.08)
-        _add_picture_fit(slide, png_path, Inches(1.92), row_top, Inches(7.76), Inches(1.77))
+        row_top = Inches(1.62 + r_idx * 2.66 + 0.14)
+        _add_picture_fit(slide, png_path, Inches(2.48), row_top, Inches(10.25), Inches(2.38))
 
     if summary_text:
         slide.notes_slide.notes_text_frame.text = f"{title_text}\n{summary_text}\nURL: {link_url}"
@@ -337,8 +336,11 @@ def export_before_after_pptx(
     *,
     doc_url: str = "",
     doc_tabs: Optional[List[Dict[str, str]]] = None,
+    include_exec_summary: bool = False,
+    agency_name: str = "",
+    agency_logo_path: Optional[Union[str, Path]] = None,
 ) -> Path:
-    """Export a 16:9 Before/After Schema Optimization .pptx matching the exact reference deck layout."""
+    """Export a 16:9 (13.333" x 7.5") Before/After Schema Optimization .pptx matching the agency reference deck."""
     dest = Path(out_path)
     dest.parent.mkdir(parents=True, exist_ok=True)
 
@@ -348,117 +350,128 @@ def export_before_after_pptx(
     blank_layout = prs.slide_layouts[6]
 
     p = analysis.profile
-    site_name = p.site_name or "Website"
+    site_name = _clean_brand_name(p.site_name or "", p.base_url or "")
+    is_hotel = "hotel" in (p.entity_type or "").lower() or "lodging" in (p.entity_type or "").lower()
 
-    # Slide 1: Cover (exact reference purple + gears + green accent line)
+    # Slide 1: Branded Cover Slide (13.333" x 7.5")
     s1 = prs.slides.add_slide(blank_layout)
     _set_slide_bg(s1, PURPLE_DARK)
-    gear_top = s1.shapes.add_shape(MSO_SHAPE.GEAR_9, Inches(6.7), Inches(0.25), Inches(4.5), Inches(4.5))
+    gear_top = s1.shapes.add_shape(MSO_SHAPE.GEAR_9, Inches(8.8), Inches(0.25), Inches(5.8), Inches(5.8))
     gear_top.fill.solid()
     gear_top.fill.fore_color.rgb = PURPLE_LIGHT
     gear_top.line.fill.background()
 
-    gear_bot = s1.shapes.add_shape(MSO_SHAPE.GEAR_9, Inches(4.8), Inches(3.85), Inches(3.2), Inches(3.2))
+    gear_bot = s1.shapes.add_shape(MSO_SHAPE.GEAR_9, Inches(6.5), Inches(5.1), Inches(4.2), Inches(4.2))
     gear_bot.fill.background()
     gear_bot.line.color.rgb = WHITE
-    gear_bot.line.width = Pt(1)
+    gear_bot.line.width = Pt(1.2)
 
-    tb_cov = s1.shapes.add_textbox(Inches(0.55), Inches(1.45), Inches(5.8), Inches(2.15))
+    tb_cov = s1.shapes.add_textbox(Inches(0.75), Inches(2.15), Inches(7.5), Inches(2.4))
     tf_c = tb_cov.text_frame
     tf_c.word_wrap = True
     p_c1 = tf_c.paragraphs[0]
     r_c1 = p_c1.add_run()
-    r_c1.text = site_name[:64]
-    r_c1.font.name = "Lato"
-    r_c1.font.size = Pt(34 if len(site_name) < 28 else 26)
+    r_c1.text = site_name[:48]
+    r_c1.font.name = "Inter"
+    r_c1.font.size = Pt(42 if len(site_name) < 26 else 34)
     r_c1.font.bold = True
     r_c1.font.color.rgb = WHITE
 
     p_c2 = tf_c.add_paragraph()
-    p_c2.space_before = Pt(10)
+    p_c2.space_before = Pt(14)
     r_c2 = p_c2.add_run()
-    r_c2.text = "Schema Markup\nOptimization Report"
-    r_c2.font.name = "Lato"
-    r_c2.font.size = Pt(22)
+    r_c2.text = f"Schema Markup\nby {agency_name.strip()}" if agency_name.strip() else "Schema Markup Optimization"
+    r_c2.font.name = "Inter"
+    r_c2.font.size = Pt(26)
     r_c2.font.color.rgb = WHITE
 
-    line_acc = s1.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0.55), Inches(3.85), Inches(3.4), Inches(0.03))
+    line_acc = s1.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0.75), Inches(4.75), Inches(4.6), Inches(0.04))
     line_acc.fill.solid()
     line_acc.fill.fore_color.rgb = GREEN_ACCENT
     line_acc.line.fill.background()
+
+    if agency_logo_path and Path(agency_logo_path).exists():
+        _add_picture_fit(s1, Path(agency_logo_path), Inches(0.75), Inches(6.15), Inches(2.8), Inches(0.85))
 
     slide_names = assign_unique_slide_names(analysis.pages)
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp = Path(tmpdir)
 
-        # Slide 2: Definition (exact 2 paragraphs + bullets + SCHEMA hub diagram)
+        # Slide 2: Definition & Why Schema Matters (2-Column Layout)
         s2 = prs.slides.add_slide(blank_layout)
         _set_slide_bg(s2, WHITE)
-        corner_gear = s2.shapes.add_shape(MSO_SHAPE.GEAR_9, Inches(7.2), Inches(3.35), Inches(3.6), Inches(3.6))
-        corner_gear.fill.solid()
-        corner_gear.fill.fore_color.rgb = RGBColor(0x6C, 0x3F, 0xA8)
-        corner_gear.line.fill.background()
 
-        tb_def_t = s2.shapes.add_textbox(Inches(0.52), Inches(0.28), Inches(8.8), Inches(0.58))
+        tb_def_t = s2.shapes.add_textbox(Inches(0.65), Inches(0.38), Inches(5.6), Inches(0.65))
         p_dt = tb_def_t.text_frame.paragraphs[0]
         r_dt = p_dt.add_run()
         r_dt.text = "Definition"
-        r_dt.font.name = "Lato"
-        r_dt.font.size = Pt(28)
+        r_dt.font.name = "Inter"
+        r_dt.font.size = Pt(30)
         r_dt.font.bold = True
         r_dt.font.color.rgb = TEXT_DARK
 
-        tb_def_b = s2.shapes.add_textbox(Inches(0.52), Inches(0.90), Inches(8.8), Inches(2.05))
+        tb_def_b = s2.shapes.add_textbox(Inches(0.65), Inches(1.12), Inches(5.35), Inches(3.15))
         tf_db = tb_def_b.text_frame
         tf_db.word_wrap = True
         p_db1 = tf_db.paragraphs[0]
-        p_db1.line_spacing = 1.25
+        p_db1.line_spacing = 1.3
         r_db1 = p_db1.add_run()
+        vertical_para = (
+            f"Schema markup is important for {site_name} because it helps search engines better understand and present your property in search results. For hotels, this can directly impact visibility, click-through rates, and bookings."
+            if is_hotel
+            else f"Schema markup helps search engines understand and present {site_name} accurately in search results—directly improving visibility, qualified traffic, and conversions."
+        )
         r_db1.text = (
             "Schema markup, also known as structured data markup, makes it easier for search engines "
             "like Google and Bing to categorize and display information clearly, enabling richer search results and stronger click-through rates.\n\n"
-            f"Schema markup helps search engines understand and present {site_name} ({p.entity_type}) accurately—directly improving visibility, qualified traffic, and conversions."
+            + vertical_para
         )
-        r_db1.font.name = "Lato"
-        r_db1.font.size = Pt(13)
+        r_db1.font.name = "Inter"
+        r_db1.font.size = Pt(14.5)
         r_db1.font.color.rgb = TEXT_MUTED
 
-        tb_bullets = s2.shapes.add_textbox(Inches(0.52), Inches(3.05), Inches(3.1), Inches(2.2))
+        tb_bullets = s2.shapes.add_textbox(Inches(0.65), Inches(4.35), Inches(5.2), Inches(2.6))
         tf_bl = tb_bullets.text_frame
         tf_bl.word_wrap = True
         p_bh = tf_bl.paragraphs[0]
         r_bh = p_bh.add_run()
         r_bh.text = "Here’s why it matters:"
-        r_bh.font.name = "Lato"
-        r_bh.font.size = Pt(13)
-        r_bh.font.color.rgb = TEXT_MUTED
+        r_bh.font.name = "Inter"
+        r_bh.font.size = Pt(15)
+        r_bh.font.bold = True
+        r_bh.font.color.rgb = TEXT_DARK
 
+        b3 = "Increased direct bookings" if is_hotel else "Higher search visibility & conversions"
         for btxt in [
             "Rich results in Google",
             "Improved local & brand SEO",
-            "Higher search visibility",
+            b3,
             "Voice & AI search optimization",
             "Trust and credibility",
         ]:
             pb = tf_bl.add_paragraph()
-            pb.space_before = Pt(4)
+            pb.space_before = Pt(6)
             rb = pb.add_run()
             rb.text = f"•  {btxt}"
-            rb.font.name = "Lato"
-            rb.font.size = Pt(12)
+            rb.font.name = "Inter"
+            rb.font.size = Pt(14)
             rb.font.color.rgb = TEXT_MUTED
 
-        def_diag = render_definition_diagram_png(tmp / "def_hub.png")
-        _add_picture_fit(s2, def_diag, Inches(3.55), Inches(2.90), Inches(3.85), Inches(2.35))
+        def_diag = render_definition_diagram_png(
+            tmp / "def_hub.png",
+            benefit_3="Increased\ndirect bookings" if is_hotel else "Higher search\nvisibility",
+        )
+        _add_picture_fit(s2, def_diag, Inches(6.15), Inches(1.15), Inches(6.65), Inches(5.65))
 
         summaries = [summarize_before_after(page, slide_name=sname) for page, sname in zip(analysis.pages, slide_names)]
-        _add_executive_summary_slide(
-            prs,
-            blank_layout,
-            site_name=site_name,
-            page_count=len(analysis.pages),
-            summaries=summaries,
-        )
+        if include_exec_summary:
+            _add_executive_summary_slide(
+                prs,
+                blank_layout,
+                site_name=site_name,
+                page_count=len(analysis.pages),
+                summaries=summaries,
+            )
 
         # Before & After Slide Pairs
         for idx, (page, sname, summary) in enumerate(zip(analysis.pages, slide_names, summaries)):
@@ -496,30 +509,33 @@ def export_before_after_pptx(
     # Final Slide: Questions? (exact centered white text on deep purple + gears)
     s_end = prs.slides.add_slide(blank_layout)
     _set_slide_bg(s_end, PURPLE_DARK)
-    end_g1 = s_end.shapes.add_shape(MSO_SHAPE.GEAR_9, Inches(0.2), Inches(-1.4), Inches(3.4), Inches(3.4))
+    end_g1 = s_end.shapes.add_shape(MSO_SHAPE.GEAR_9, Inches(0.4), Inches(-1.6), Inches(4.2), Inches(4.2))
     end_g1.fill.solid()
     end_g1.fill.fore_color.rgb = PURPLE_LIGHT
     end_g1.line.fill.background()
 
-    end_g2 = s_end.shapes.add_shape(MSO_SHAPE.GEAR_9, Inches(6.4), Inches(3.8), Inches(3.4), Inches(3.4))
+    end_g2 = s_end.shapes.add_shape(MSO_SHAPE.GEAR_9, Inches(8.8), Inches(4.9), Inches(4.2), Inches(4.2))
     end_g2.fill.solid()
     end_g2.fill.fore_color.rgb = PURPLE_LIGHT
     end_g2.line.fill.background()
 
-    tb_q = s_end.shapes.add_textbox(Inches(1.0), Inches(2.15), Inches(8.0), Inches(1.2))
+    tb_q = s_end.shapes.add_textbox(Inches(1.5), Inches(3.0), Inches(10.33), Inches(1.4))
     p_q = tb_q.text_frame.paragraphs[0]
     p_q.alignment = PP_ALIGN.CENTER
     r_q = p_q.add_run()
     r_q.text = "Questions?"
-    r_q.font.name = "Lato"
-    r_q.font.size = Pt(48)
+    r_q.font.name = "Inter"
+    r_q.font.size = Pt(52)
     r_q.font.bold = True
     r_q.font.color.rgb = WHITE
+
+    if agency_logo_path and Path(agency_logo_path).exists():
+        _add_picture_fit(s_end, Path(agency_logo_path), Inches(0.75), Inches(6.15), Inches(2.8), Inches(0.85))
 
     total_slides = len(prs.slides)
     for idx, sl in enumerate(prs.slides, start=1):
         if 1 < idx < total_slides:
-            _add_slide_footer(sl, site_name, idx, total_slides)
+            _add_slide_footer(sl, idx, total_slides)
 
     prs.save(str(dest))
     return dest
