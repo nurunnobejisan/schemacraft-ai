@@ -1533,6 +1533,13 @@ async function openExportDialog() {
       </div>
       <div style="border-top:1px solid var(--border-hairline);padding-top:10px;display:flex;flex-direction:column;gap:8px;">
         <div class="section-label" style="margin:0;">Before / After PPT &amp; Google Slides Deck</div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <label class="sc-btn sc-btn-sm" style="cursor:pointer;">
+            Upload Demo PPTX Template (Optional)
+            <input id="pptxTemplateInput" type="file" accept=".pptx" style="display:none;" />
+          </label>
+          <span id="pptxTemplateName" class="mono" style="font-size:11px;color:var(--text-secondary);"></span>
+        </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
           <button id="expPptxBtn" class="sc-btn sc-btn-primary" type="button" ${hasWeb ? "" : "disabled"}>Download Before/After PPT (.pptx)</button>
           <button id="expPptHtmlBtn" class="sc-btn" type="button" ${hasWeb ? "" : "disabled"}>Before/After Slides (.html)</button>
@@ -1657,13 +1664,28 @@ async function openExportDialog() {
     }
   });
 
+  el("pptxTemplateInput")?.addEventListener("change", (ev) => {
+    const f = ev.target?.files?.[0];
+    const lbl = el("pptxTemplateName");
+    if (lbl) lbl.textContent = f ? f.name : "";
+  });
+
   el("expPptxBtn")?.addEventListener("click", async () => {
     const btn = el("expPptxBtn");
     const statusEl = el("gdocsExportStatus");
     const docTitle = el("expGdocsTitleInput")?.value?.trim() || "";
+    const tplFile = el("pptxTemplateInput")?.files?.[0];
     btn.disabled = true;
     statusEl.textContent = `Rendering Before/After PPT (.pptx) for ${tabCount} pages...`;
     try {
+      let templateB64 = null;
+      if (tplFile) {
+        const buf = await tplFile.arrayBuffer();
+        const bytes = new Uint8Array(buf);
+        let bin = "";
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        templateB64 = btoa(bin);
+      }
       const res = await fetch("/api/export/pptx", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1672,6 +1694,7 @@ async function openExportDialog() {
           doc_title: docTitle || null,
           doc_url: state.lastGdocUrl || null,
           doc_tabs: state.lastGdocTabs || null,
+          template_b64: templateB64,
         }),
       });
       if (!res.ok) throw new Error("PPTX generation failed");

@@ -107,6 +107,7 @@ class ExportGDocsRequest(BaseModel):
     doc_title: Optional[str] = None
     doc_url: Optional[str] = None
     doc_tabs: Optional[List[Dict[str, str]]] = None
+    template_b64: Optional[str] = None
 
 
 class UnifiedExportRequest(BaseModel):
@@ -624,15 +625,21 @@ async def api_export_gslides(req: ExportGDocsRequest) -> Dict[str, Any]:
 
 @app.post("/api/export/pptx")
 async def api_export_pptx(req: ExportGDocsRequest) -> Response:
+    import base64
     import tempfile
 
     slug = re.sub(r"[^a-z0-9-]+", "-", (req.analysis.profile.site_name or "schema").lower()).strip("-") or "schema"
     with tempfile.TemporaryDirectory() as tmpdir:
+        tpl_path = None
+        if req.template_b64:
+            tpl_path = Path(tmpdir) / "uploaded_template.pptx"
+            tpl_path.write_bytes(base64.b64decode(req.template_b64))
         out_file = export_before_after_pptx(
             req.analysis,
             Path(tmpdir) / f"{slug}-before-after.pptx",
             doc_url=req.doc_url or "",
             doc_tabs=req.doc_tabs,
+            template_path=tpl_path,
         )
         data = out_file.read_bytes()
     return Response(
