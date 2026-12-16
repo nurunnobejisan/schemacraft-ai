@@ -49,7 +49,10 @@ def _load_font(size: int, *, bold: bool = False) -> ImageFont.ImageFont:
                 return ImageFont.truetype(path, size=size)
             except Exception:
                 continue
-    raise RuntimeError(f"No TrueType font found for size={size}, bold={bold}; checked {candidates}")
+    try:
+        return ImageFont.load_default(size=size)
+    except TypeError:
+        return ImageFont.load_default()
 
 
 def clean_slide_page_name(tab_title: str) -> str:

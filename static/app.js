@@ -1697,7 +1697,10 @@ async function openExportDialog() {
           template_b64: templateB64,
         }),
       });
-      if (!res.ok) throw new Error("PPTX generation failed");
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.detail || `PPTX generation failed (${res.status})`);
+      }
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
