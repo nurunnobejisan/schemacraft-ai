@@ -91,6 +91,25 @@ def _find_tab_url(page: PageSchemaResult, doc_url: str, doc_tabs: Optional[List[
     return doc_url or page.canonical_url
 
 
+def _add_slide_footer(slide: Any, site_name: str, slide_num: int, total_slides: int) -> None:
+    """Add a subtle branded footer and slide number to content slides."""
+    tb_l = slide.shapes.add_textbox(Inches(0.38), Inches(5.36), Inches(6.5), Inches(0.22))
+    r_l = tb_l.text_frame.paragraphs[0].add_run()
+    r_l.text = f"{site_name}  •  Schema Markup Optimization Report"
+    r_l.font.name = "Lato"
+    r_l.font.size = Pt(8.5)
+    r_l.font.color.rgb = TEXT_MUTED
+
+    tb_r = slide.shapes.add_textbox(Inches(8.2), Inches(5.36), Inches(1.42), Inches(0.22))
+    p_r = tb_r.text_frame.paragraphs[0]
+    p_r.alignment = PP_ALIGN.RIGHT
+    r_r = p_r.add_run()
+    r_r.text = f"{slide_num} / {total_slides}"
+    r_r.font.name = "Lato"
+    r_r.font.size = Pt(8.5)
+    r_r.font.color.rgb = TEXT_MUTED
+
+
 def _add_comparison_slide(
     prs: Any,
     blank_layout: Any,
@@ -102,12 +121,13 @@ def _add_comparison_slide(
     validator_url: str,
     rrt_png: Path,
     validator_png: Path,
-) -> None:
+    is_after: bool = False,
+) -> Any:
     slide = prs.slides.add_slide(blank_layout)
     _set_slide_bg(slide, WHITE)
 
     # Clean Title (matches reference: Lato 24pt bold top-left, zero extra clutter)
-    tb_title = slide.shapes.add_textbox(Inches(0.38), Inches(0.17), Inches(9.2), Inches(0.45))
+    tb_title = slide.shapes.add_textbox(Inches(0.38), Inches(0.17), Inches(8.1), Inches(0.45))
     tf_t = tb_title.text_frame
     tf_t.word_wrap = True
     p_t = tf_t.paragraphs[0]
@@ -117,6 +137,20 @@ def _add_comparison_slide(
     r_t.font.size = Pt(24)
     r_t.font.bold = True
     r_t.font.color.rgb = TEXT_DARK
+
+    # Color-coded BEFORE / AFTER status pill in top-right
+    pill = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(8.68), Inches(0.20), Inches(1.14), Inches(0.30))
+    pill.fill.solid()
+    pill.fill.fore_color.rgb = RGBColor(0xE6, 0xF4, 0xEA) if is_after else RGBColor(0xFC, 0xE8, 0xE6)
+    pill.line.fill.background()
+    p_pill = pill.text_frame.paragraphs[0]
+    p_pill.alignment = PP_ALIGN.CENTER
+    r_pill = p_pill.add_run()
+    r_pill.text = "AFTER" if is_after else "BEFORE"
+    r_pill.font.name = "Lato"
+    r_pill.font.size = Pt(10)
+    r_pill.font.bold = True
+    r_pill.font.color.rgb = RGBColor(0x1E, 0x8E, 0x3E) if is_after else RGBColor(0xD9, 0x30, 0x25)
 
     # Executive Summary + clickable [here] link
     tb_sub = slide.shapes.add_textbox(Inches(0.48), Inches(0.65), Inches(9.12), Inches(0.70))
@@ -176,6 +210,7 @@ def _add_comparison_slide(
 
     if summary_text:
         slide.notes_slide.notes_text_frame.text = f"{title_text}\n{summary_text}\nURL: {link_url}"
+    return slide
 
 
 def _add_executive_summary_slide(
@@ -453,6 +488,7 @@ def export_before_after_pptx(
                 validator_url=summary["validator_url"],
                 rrt_png=a_rrt,
                 validator_png=a_val,
+                is_after=True,
             )
 
     # Final Slide: Questions? (exact centered white text on deep purple + gears)
@@ -477,6 +513,11 @@ def export_before_after_pptx(
     r_q.font.size = Pt(48)
     r_q.font.bold = True
     r_q.font.color.rgb = WHITE
+
+    total_slides = len(prs.slides)
+    for idx, sl in enumerate(prs.slides, start=1):
+        if 1 < idx < total_slides:
+            _add_slide_footer(sl, site_name, idx, total_slides)
 
     prs.save(str(dest))
     return dest
