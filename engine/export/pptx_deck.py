@@ -126,15 +126,15 @@ def _add_comparison_slide(
     slide = prs.slides.add_slide(blank_layout)
     _set_slide_bg(slide, WHITE)
 
-    # Clean Title (matches reference: Lato 24pt bold top-left, zero extra clutter)
-    tb_title = slide.shapes.add_textbox(Inches(0.38), Inches(0.17), Inches(8.1), Inches(0.45))
+    # Clean Title (auto-sizes down for long product titles so it never overlaps summary)
+    tb_title = slide.shapes.add_textbox(Inches(0.38), Inches(0.15), Inches(8.15), Inches(0.45))
     tf_t = tb_title.text_frame
     tf_t.word_wrap = True
     p_t = tf_t.paragraphs[0]
     r_t = p_t.add_run()
     r_t.text = title_text
     r_t.font.name = "Lato"
-    r_t.font.size = Pt(24)
+    r_t.font.size = Pt(24 if len(title_text) <= 42 else (20 if len(title_text) <= 54 else 17))
     r_t.font.bold = True
     r_t.font.color.rgb = TEXT_DARK
 
@@ -174,12 +174,12 @@ def _add_comparison_slide(
     r_link.hyperlink.address = link_url
 
     # Clean 2x2 Pure White Comparison Table matching reference slide geometry
-    table_shape = slide.shapes.add_table(2, 2, Inches(0.17), Inches(1.44), Inches(9.66), Inches(3.98))
+    table_shape = slide.shapes.add_table(2, 2, Inches(0.17), Inches(1.44), Inches(9.66), Inches(3.86))
     tbl = table_shape.table
-    tbl.columns[0].width = Inches(1.58)
-    tbl.columns[1].width = Inches(8.08)
-    tbl.rows[0].height = Inches(1.99)
-    tbl.rows[1].height = Inches(1.99)
+    tbl.columns[0].width = Inches(1.65)
+    tbl.columns[1].width = Inches(8.01)
+    tbl.rows[0].height = Inches(1.93)
+    tbl.rows[1].height = Inches(1.93)
 
     row_specs = [
         (0, "Rich Search\nResult", rrt_url, rrt_png),
@@ -192,21 +192,23 @@ def _add_comparison_slide(
         _set_cell_white(c1)
         _set_cell_border(c0)
         _set_cell_border(c1)
+        c0.margin_left = Inches(0.10)
+        c0.margin_right = Inches(0.08)
 
         p0 = c0.text_frame.paragraphs[0]
         p0.alignment = PP_ALIGN.LEFT
         run0 = p0.add_run()
         run0.text = label
         run0.font.name = "Lato"
-        run0.font.size = Pt(13)
+        run0.font.size = Pt(12.5)
         run0.font.bold = True
         run0.font.color.rgb = TEAL_LINK
         run0.font.underline = True
         run0.hyperlink.address = url_target
 
         c1.text = ""
-        row_top = Inches(1.44 + r_idx * 1.99 + 0.08)
-        _add_picture_fit(slide, png_path, Inches(1.88), row_top, Inches(7.82), Inches(1.83))
+        row_top = Inches(1.44 + r_idx * 1.93 + 0.08)
+        _add_picture_fit(slide, png_path, Inches(1.92), row_top, Inches(7.76), Inches(1.77))
 
     if summary_text:
         slide.notes_slide.notes_text_frame.text = f"{title_text}\n{summary_text}\nURL: {link_url}"

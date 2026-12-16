@@ -235,21 +235,21 @@ def render_rich_results_card_png(
     out_path: Path,
     *,
     is_after: bool = False,
-    width: int = 760,
+    width: int = 600,
 ) -> Path:
     """Render a legible, bold-proportioned Rich Results Test scorecard matching Google's UI screenshots."""
     rows = _aggregate_detections_for_card(audit.get("detections") or [])
-    row_h = 56
+    row_h = 54
     pad_y = 6
     height = max(106, pad_y * 2 + (len(rows) * row_h if rows else 94))
 
-    scale = 4
+    scale = 3
     W, H = width * scale, height * scale
     img = Image.new("RGB", (W, H), "#FFFFFF")
     draw = ImageDraw.Draw(img)
-    font_title = _load_font(17 * scale, bold=False)
-    font_sub = _load_font(15 * scale, bold=False)
-    font_warn = _load_font(13 * scale, bold=False)
+    font_title = _load_font(19 * scale, bold=False)
+    font_sub = _load_font(17 * scale, bold=False)
+    font_warn = _load_font(14 * scale, bold=False)
 
     if not rows:
         draw.line([(12 * scale, 3 * scale), (W - 12 * scale, 3 * scale)], fill="#E0E0E0", width=2)
@@ -313,7 +313,7 @@ def render_schema_validator_card_png(
     *,
     errors: int = 0,
     warnings: int = 0,
-    width: int = 760,
+    width: int = 620,
 ) -> Path:
     """Render a crisp, high-legibility validator.schema.org card featuring the page's primary entity."""
     graph = schema_payload.get("@graph")
@@ -355,13 +355,13 @@ def render_schema_validator_card_png(
     item_h = 66
     height = header_h + 18 + (max(1, len(card_rows)) * (item_h + 10))
 
-    scale = 4
+    scale = 3
     W, H = width * scale, height * scale
     img = Image.new("RGB", (W, H), "#FAFAFA")
     draw = ImageDraw.Draw(img)
-    font_head = _load_font(20 * scale, bold=False)
-    font_card = _load_font(17 * scale, bold=True)
-    font_small = _load_font(14 * scale, bold=False)
+    font_head = _load_font(22 * scale, bold=False)
+    font_card = _load_font(19 * scale, bold=True)
+    font_small = _load_font(15 * scale, bold=False)
 
     draw.rectangle([(0, 0), (W, header_h * scale)], fill="#FFFFFF")
     draw.line([(0, header_h * scale), (W, header_h * scale)], fill="#E0E0E0", width=2)
