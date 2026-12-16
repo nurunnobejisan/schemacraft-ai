@@ -1680,11 +1680,15 @@ async function openExportDialog() {
     try {
       let templateB64 = null;
       if (tplFile) {
-        const buf = await tplFile.arrayBuffer();
-        const bytes = new Uint8Array(buf);
-        let bin = "";
-        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-        templateB64 = btoa(bin);
+        if (tplFile.size > 3 * 1024 * 1024) {
+          statusEl.textContent = `Template exceeds 3MB serverless limit; using built-in agency theme for ${tabCount} pages...`;
+        } else {
+          const buf = await tplFile.arrayBuffer();
+          const bytes = new Uint8Array(buf);
+          let bin = "";
+          for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+          templateB64 = btoa(bin);
+        }
       }
       const res = await fetch("/api/export/pptx", {
         method: "POST",
