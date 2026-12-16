@@ -391,7 +391,9 @@ def export_before_after_pptx(
 
     if template_path and Path(template_path).exists():
         prs = Presentation(str(template_path))
-        # Preserve template slide master & dimensions, remove sample slides to rebuild cleanly on its master
+        prs.slide_width = SLIDE_W
+        prs.slide_height = SLIDE_H
+        # Preserve template slide master & theme, remove sample slides to rebuild cleanly on its master
         while len(prs.slides) > 0:
             rId = prs.slides._sldIdLst[0].rId
             prs.part.drop_rel(rId)
