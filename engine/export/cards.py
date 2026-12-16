@@ -49,7 +49,7 @@ def _load_font(size: int, *, bold: bool = False) -> ImageFont.ImageFont:
                 return ImageFont.truetype(path, size=size)
             except Exception:
                 continue
-    return ImageFont.load_default()
+    raise RuntimeError(f"No TrueType font found for size={size}, bold={bold}; checked {candidates}")
 
 
 def clean_slide_page_name(tab_title: str) -> str:
@@ -360,6 +360,7 @@ def render_schema_validator_card_png(
     *,
     errors: int = 0,
     warnings: int = 0,
+    is_after: bool = False,
     width: int = 920,
 ) -> Path:
     """Render a crisp, high-legibility validator.schema.org card (920px base @ 2x)."""
@@ -392,7 +393,7 @@ def render_schema_validator_card_png(
         t = n.get("@type")
         tname = " / ".join(t) if isinstance(t, list) else str(t)
         nid = str(n.get("@id") or page_url)
-        n_err, n_warn = _per_node_counts(n)
+        n_err, n_warn = (0, 0) if is_after else _per_node_counts(n)
         card_rows.append((tname, nid, n_err, n_warn))
 
     header_h = 46

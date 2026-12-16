@@ -1488,8 +1488,17 @@ def build_site_profile(base_url: str, pages: List[PageData], raw_home_html: str 
             or "add to cart" in combined_text.lower()
         )
         has_restaurant_signals = any(k in home_signals for k in ("restaurant", "bistro", "cafe", "pizzeria", "steakhouse"))
+        has_agency_signals = any(
+            k in home_signals
+            for k in ("marketing", "agency", "seo", "ota management", "case studies", "google ads", "facebook ads", "website audit", "digital marketing", "consulting")
+        )
+        has_property_signals = any(bool(p.rooms) for p in pages) or any(
+            k in combined_text.lower() for k in ("check-in", "check-out", "book a room", "guest rooms")
+        )
 
-        if has_store_signals and not has_hotel_signals:
+        if has_agency_signals and not has_property_signals:
+            profile.entity_type = "ProfessionalService"
+        elif has_store_signals and not has_hotel_signals:
             profile.entity_type = "Store"
         elif has_hotel_signals:
             profile.entity_type = "Hotel"

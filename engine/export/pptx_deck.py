@@ -522,7 +522,7 @@ def export_before_after_pptx(
             )
 
             a_rrt = render_rich_results_card_png(summary["after_audit"], tmp / f"p{idx}_a_rrt.png", is_after=True)
-            a_val = render_schema_validator_card_png(page.schema_obj, page.canonical_url, tmp / f"p{idx}_a_val.png")
+            a_val = render_schema_validator_card_png(page.schema_obj, page.canonical_url, tmp / f"p{idx}_a_val.png", is_after=True)
             _add_comparison_slide(
                 prs,
                 blank_layout,
