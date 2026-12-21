@@ -1,5 +1,7 @@
 # SchemaCraft AI — Automated Website Crawler, Schema.org `@graph` Builder & Multi-Tab Google Docs Studio
 
+**Live App:** [https://schemacraft-ai-theta.vercel.app](https://schemacraft-ai-theta.vercel.app)
+
 **SchemaCraft AI** (`v2.0.0`) is an end-to-end Schema.org structured-data engineering platform and animated visual studio. Given a website URL, it politely crawls the site, classifies pages across 13 Schema.org types, builds grounded `@graph` JSON-LD without fabricating missing fields, validates `@id` integrity and visible-content alignment, and exports ready-to-paste JSON-LD, CSV audits, Markdown/HTML decks, and multi-tab Google Docs.
 
 ---
@@ -121,3 +123,7 @@ Copy `.env.example` to `.env` (gitignored) and fill in what you need — `app.py
 ```bash
 pytest -v
 ```
+
+## License
+
+MIT. See [LICENSE](LICENSE).

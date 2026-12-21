@@ -1,0 +1,8 @@
+name: Feature request
+description: An idea for SchemaCraft AI (crawler, @graph builder, exports).
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / motivation
